@@ -101,8 +101,28 @@ describe('flujo público · cotización', () => {
     expect(enrollment.quote).toContain('Plan Básico')
   })
 
-  it('sin correo no crea expediente pero responde ok', async () => {
+  it('guarda en notes la inscripción y el total del primer mes', async () => {
+    const school = await createSchool()
+    await createBranch(school.id)
+
     const res = await quoteRoute.POST(
+      jsonRequest('http://t/api/assistant/quote', 'POST', {
+        nombre: 'Beto',
+        email: 'beto@test.dev',
+        plan_seleccionado: 'Niños 8+ / Adultos',
+        plan_precio: 'RD$3,300/mes',
+        plan_id: 'kids8plus',
+        counts: { mensualidades: 1, uniformes: 1, protecciones: 0, guantines: 1, espinilleras: 1 },
+      }),
+    )
+
+    expect(res.status).toBe(200)
+    const enrollment = await db.enrollment.findFirstOrThrow()
+    expect(enrollment.notes).toContain('Inscripción')
+    expect(enrollment.notes).toContain('Total estimado primer mes: RD$11,300')
+  })
+
+  it('sin correo no crea expediente pero responde ok', async () => {    const res = await quoteRoute.POST(
       jsonRequest('http://t/api/assistant/quote', 'POST', { nombre: 'Beto', plan_seleccionado: 'Plan', plan_precio: 'RD$1' }),
     )
     expect(res.status).toBe(200)

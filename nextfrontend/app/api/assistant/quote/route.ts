@@ -6,16 +6,31 @@ import { NextResponse } from 'next/server'
 import { z } from 'zod'
 import { consumeRateLimit, getClientIp, rateLimitResponse } from '@/lib/security/rate-limit'
 
+const countsSchema = z
+  .object({
+    mensualidades: z.number().int().min(0).max(10).optional(),
+    uniformes: z.number().int().min(0).max(10).optional(),
+    protecciones: z.number().int().min(0).max(10).optional(),
+    guantines: z.number().int().min(0).max(10).optional(),
+    espinilleras: z.number().int().min(0).max(10).optional(),
+  })
+  .optional()
+
+const planIdSchema = z.enum(['kids57', 'kids8plus'])
+
 const quoteSchema = z.object({
   nombre: z.string().trim().min(2).max(160),
   whatsapp: z.string().trim().max(30).optional().default(''),
   email: z.string().trim().max(320).optional().default(''),
   plan_seleccionado: z.string().trim().min(1).max(160),
   plan_precio: z.string().trim().min(1).max(80),
+  plan_id: planIdSchema.optional(),
   protecciones: z.string().trim().max(160).optional().default(''),
   protecciones_precio: z.string().trim().max(80).optional().default(''),
   descuento_seleccionado: z.string().trim().max(160).optional().default(''),
   acuerdo_pago: z.boolean().optional().default(false),
+  counts: countsSchema,
+  members: z.array(planIdSchema).max(4).optional(),
 })
 
 export async function POST(request: Request) {
@@ -59,6 +74,9 @@ export async function POST(request: Request) {
     protecciones_precio: data.protecciones_precio,
     descuento_seleccionado: data.descuento_seleccionado,
     acuerdo_pago: data.acuerdo_pago,
+    plan_id: data.plan_id,
+    counts: data.counts,
+    members: data.members,
   })
 
   if (email) {

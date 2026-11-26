@@ -372,12 +372,12 @@ export const flow: Record<string, FlowNode> = {
     cards: [
       { kind: 'price', title: 'Niños 5-7 años', value: 'RD$3,500/mes', description: '90 min/semana (2 clases de 45 min)' },
       { kind: 'price', title: 'Niños 8+ y Adultos', value: 'RD$3,300/mes', description: '2 horas/semana' },
-      { kind: 'price', title: 'Inscripción', value: 'RD$3,000', description: 'Por persona, pago único' },
+      { kind: 'price', title: 'Inscripción (pago único)', value: 'RD$3,000', description: 'Por persona. Familiar: 2x1' },
       { kind: 'price', title: 'Uniforme (Karategi)', value: 'RD$3,000 – 12,000', description: 'Según modelo y talla' },
       { kind: 'price', title: 'Carnet Federación', value: 'RD$1,200', description: 'Gestión administrativa' },
       { kind: 'price', title: 'Sello Uniforme', value: 'RD$800', description: 'Logo de Inoue-Ha' },
-      { kind: 'price', title: 'Guantines protectores manos', value: 'RD$2500', description: 'Guantines para manos' },
-      { kind: 'price', title: 'Guantines protectores pies', value: 'RD$2500', description: 'Guantines para pies' },
+      { kind: 'price', title: 'Guantines protectores manos', value: 'RD$2,500', description: 'Guantines para manos' },
+      { kind: 'price', title: 'Espinilleras para pies', value: 'RD$2,900', description: 'Protección para pies' },
 
 
     ],
@@ -395,12 +395,12 @@ export const flow: Record<string, FlowNode> = {
   precios_familia: {
     message: 'Descuentos familiares — combinaciones y precios especiales. La inscripción familiar siempre es más barata:',
     cards: [
-      { kind: 'price', title: 'Hermanos mixtos (5-7 + 8+)', value: 'RD$7,100/mes total', description: 'Un hermano de  5-7 años y otro de 8+ años. Cada uno paga tarifa regular. Inscripción 2x1.', badge: '2x1 INSCRIPCIÓN' },
-      { kind: 'price', title: '2 hermanos ambos 5-7 años', value: 'RD$7,000/mes total', description: ' RD$3,200 c/u (ahorro RD$600). Inscripción 2x1.', badge: '2x1 INSCRIPCIÓN' },
-      { kind: 'price', title: '3 hermanos ambos 5-7 años', value: 'RD$9,600/mes total', description: 'RD$3,200 c/u (ahorro RD$1,800). Inscripción: 1.5x.', badge: 'AHORRO RD$1,800' },
-      { kind: 'price', title: '2 hermanos 8+ ó Padre + hijo 8+', value: 'RD$6,000/mes total', description: 'Dos hermanos de 8+ años o Padre + hijo de 8+ años. RD$3,000 c/u (ahorro RD$600). Inscripción 2x1.', badge: '2x1 INSCRIPCIÓN' },
-      { kind: 'price', title: '3 hermanos 8+', value: 'RD$9,000/mes total', description: 'RD$3,000 c/u (ahorro RD$900). Inscripción: 1.5x.', badge: 'AHORRO RD$900' },
-      { kind: 'price', title: 'Padre + hijo 5-7 años', value: 'RD$6,400/mes total', description: 'RD$3,200 c/u (ahorro RD$700). Inscripción 2x1.', badge: '2x1 INSCRIPCIÓN' },
+      { kind: 'price', title: 'Hermanos mixtos (5-7 + 8+)', value: 'RD$6,200/mes total', originalPrice: 'RD$6,800', description: 'Un hermano de 5-7 años y otro de 8+ años: RD$3,200 + RD$3,000. Inscripción 2x1.', badge: '2x1 INSCRIPCIÓN' },
+      { kind: 'price', title: '2 hermanos ambos 5-7 años', value: 'RD$6,400/mes total', originalPrice: 'RD$7,000', description: 'RD$3,200 c/u (ahorro RD$600). Inscripción 2x1.', badge: '2x1 INSCRIPCIÓN' },
+      { kind: 'price', title: '3 hermanos ambos 5-7 años', value: 'RD$9,600/mes total', originalPrice: 'RD$10,500', description: 'RD$3,200 c/u (ahorro RD$900). Inscripción 1.5x.', badge: 'AHORRO RD$900' },
+      { kind: 'price', title: '2 hermanos 8+ ó Padre + hijo 8+', value: 'RD$6,000/mes total', originalPrice: 'RD$6,600', description: 'RD$3,000 c/u (ahorro RD$600). Inscripción 2x1.', badge: '2x1 INSCRIPCIÓN' },
+      { kind: 'price', title: '3 hermanos 8+', value: 'RD$9,000/mes total', originalPrice: 'RD$9,900', description: 'RD$3,000 c/u (ahorro RD$900). Inscripción 1.5x.', badge: 'AHORRO RD$900' },
+      { kind: 'price', title: 'Padre + hijo 5-7 años', value: 'RD$6,200/mes total', originalPrice: 'RD$6,800', description: 'RD$3,000 + RD$3,200 (ahorro RD$600). Inscripción 2x1.', badge: '2x1 INSCRIPCIÓN' },
     ],
     quickReplies: ['Planes base', 'Clases a domicilio', 'Solicitar precios por WhatsApp', 'Volver a precios', 'Volver al inicio'],
     next: {
@@ -529,7 +529,7 @@ export const flow: Record<string, FlowNode> = {
   },
 
   precio_seleccion_plan: {
-    message: 'Ahora selecciona el plan mensual que se ajuste a tu caso:',
+    message: 'Ahora selecciona el plan mensual que se ajuste a tu caso. La inscripción (RD$3,000) es un pago único y se suma al primer mes.',
     cards: [
       { kind: 'price', title: 'Niños 5-7 años', value: 'RD$3,500/mes', description: '90 min/semana (2 clases de 45 min)' },
       { kind: 'price', title: 'Niños 8+ y Adultos', value: 'RD$3,300/mes', description: '2 horas/semana' },
@@ -605,7 +605,7 @@ export const flow: Record<string, FlowNode> = {
   },
 
   precio_resumen: {
-    message: 'Revisa tus precios antes de enviar. Todo incluye carnet de federación, sello de uniforme y uniforme de principiante.',
+    message: 'Revisa tus precios antes de enviar. El primer mes incluye la inscripción (pago único), el carnet de federación, el sello de uniforme y el uniforme de principiante.',
     summary: true,
     effect: { post: 'cotizacion' },
     store: (draft, option) => {

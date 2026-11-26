@@ -327,6 +327,7 @@ export const YOUTH_RANKS: CurriculumRank[] = [
 
   { id: 'belt-youth-11-verde-blanco', order: 11, name: 'Verde-Blanca', kyuDan: '5TH KYU', japaneseName: 'Go-kyu', kanji: '五級', beltColor: '#4CAF50', beltSecondaryColor: '#FFFFFF', minMonths: 40, maxMonths: 41, isMaximumRank: false, katas: ['Bassai Dai', 'Jūtte', 'Seienchin', 'Niseishi'] },
 
+
   { id: 'belt-youth-12-verde-negro', order: 12, name: 'Verde-Negra', kyuDan: '4TH KYU', japaneseName: 'Yon-kyu', kanji: '四級', beltColor: '#4CAF50', beltSecondaryColor: '#212121', minMonths: 44, maxMonths: 45, isMaximumRank: false, katas: ['Bassai Dai', 'Jūtte', 'Jion', 'Seienchin'] },
 
   { id: 'belt-youth-13-marron', order: 13, name: 'Marrón', kyuDan: '3RD KYU', japaneseName: 'San-kyu', kanji: '三級', beltColor: '#795548', minMonths: 48, maxMonths: 49, isMaximumRank: false, katas: ['Bassai Dai', 'Jion', 'Jiin', 'Seienchin'] },
