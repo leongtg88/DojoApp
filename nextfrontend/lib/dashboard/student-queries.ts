@@ -431,6 +431,7 @@ export async function getStudentAttendancePunchData(studentId: string): Promise<
       assigned: assigned != null,
       cycleReps: cycle?.cycleReps ?? 0,
       cycleThreshold: cycle?.threshold ?? 0,
+      readyForEvaluation: cycle?.ready ?? false,
       kataLevels: technique.category === 'KATA'
         ? programs
           .map((program) => {

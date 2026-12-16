@@ -826,6 +826,8 @@ export interface StudentPracticeTechniqueOption {
 	cycleReps: number
 	/** Umbral del ciclo (KATA/KIHON asignadas; 0 en el resto). */
 	cycleThreshold: number
+	/** Cumplió volumen y cadencia del ciclo: el sensei ya puede evaluarla. */
+	readyForEvaluation: boolean
 	/** Grados de introducción de la kata (uno por programa). Vacío si no es kata. */
 	kataLevels: StudentPracticeKataLevel[]
 }
