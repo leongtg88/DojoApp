@@ -1,5 +1,5 @@
 import { db } from '@/lib/db'
-import { AbsenceJustificationStatus, ClassEnrollmentStatus, StudentStatus, EnrollmentStatus, StudentDocumentStatus } from '@/lib/generated/prisma'
+import { AbsenceJustificationStatus, ClassEnrollmentStatus, StudentStatus, EnrollmentOrigin, EnrollmentStatus, StudentDocumentStatus } from '@/lib/generated/prisma'
 import { computeBirthdays } from '@/lib/dashboard/birthdays'
 import { ageFromDob, programForAge } from '@/lib/dashboard/program'
 import { pickStudentRank } from '@/lib/dashboard/rank-resolution'
@@ -291,6 +291,21 @@ export async function getAdminStudents(userId: string): Promise<AdminStudentSumm
   })
 }
 
+/**
+ * Enrollment PENDING tiene dos fuentes que se muestran por separado:
+ * - FORM: formulario de inscripción → "Inscripciones pendientes" (badge de Hoy).
+ * - ASSISTANT: asistente del chat (clase de prueba, cotización) → "Clases de
+ *   prueba y consultas". Son leads, no inscripciones.
+ */
+function pendingEnrollmentWhere(scope: AdminScope, origin?: EnrollmentOrigin) {
+  return {
+    ...scopeSchoolFilter(scope),
+    status: EnrollmentStatus.PENDING,
+    ...(origin ? { origin } : {}),
+  }
+}
+
+/** Solo formulario de inscripción: lo que cuenta "Inscripciones pendientes". */
 export async function getAdminPendingEnrollmentCount(userId: string): Promise<number> {
   const scope = await getAdminScope(userId)
 
@@ -299,10 +314,20 @@ export async function getAdminPendingEnrollmentCount(userId: string): Promise<nu
   }
 
   return db.enrollment.count({
-    where: {
-      ...(scopeSchoolFilter(scope)),
-      status: EnrollmentStatus.PENDING,
-    },
+    where: pendingEnrollmentWhere(scope, EnrollmentOrigin.FORM),
+  })
+}
+
+/** Solo asistente: clases de prueba y cotizaciones pendientes. */
+export async function getAdminPendingLeadCount(userId: string): Promise<number> {
+  const scope = await getAdminScope(userId)
+
+  if (!scope) {
+    return 0
+  }
+
+  return db.enrollment.count({
+    where: pendingEnrollmentWhere(scope, EnrollmentOrigin.ASSISTANT),
   })
 }
 
@@ -348,18 +373,18 @@ export async function getAdminEnrollments(userId: string): Promise<AdminEnrollme
   }
 
   const enrollments = await db.enrollment.findMany({
-    where: {
-      ...(scopeSchoolFilter(scope)),
-      status: EnrollmentStatus.PENDING,
-    },
+    where: pendingEnrollmentWhere(scope),
     orderBy: { createdAt: 'desc' },
     select: {
       id: true,
+      origin: true,
       applicantName: true,
       contactEmail: true,
       contactPhone: true,
       interest: true,
       schedule: true,
+      quote: true,
+      notes: true,
       status: true,
       createdAt: true,
 	  applicants: { where: { studentId: null }, select: { id: true, name: true, dateOfBirth: true, profileData: true } },

@@ -1,5 +1,5 @@
 import Link from 'next/link'
-import { CalendarDays, ChevronRight, ClipboardCheck, ClipboardList, FileText, GraduationCap, ListChecks, Users } from 'lucide-react'
+import { CalendarDays, ChevronRight, ClipboardCheck, ClipboardList, FileText, GraduationCap, ListChecks, MessageCircle, Users } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 import { BirthdayWidget } from '@/components/dashboard/shared/BirthdayWidget'
 import { AdminInstructorRoles } from './AdminInstructorRoles'
@@ -10,6 +10,8 @@ interface AdminDashboardOverviewProps {
     birthdays: DashboardBirthday[]
     instructorCandidates: AdminInstructorCandidate[]
     pendingEnrollmentCount: number
+    /** Clases de prueba y cotizaciones del asistente (Enrollment origin ASSISTANT). */
+    pendingLeadCount: number
     pendingDocumentCount: number
 }
 
@@ -26,7 +28,7 @@ interface InboxRow {
  * Cada fila lleva a la pantalla donde se resuelve. Las métricas del dojo quedan
  * como información secundaria.
  */
-export function AdminDashboardOverview({ summary, birthdays, instructorCandidates, pendingEnrollmentCount, pendingDocumentCount }: AdminDashboardOverviewProps) {
+export function AdminDashboardOverview({ summary, birthdays, instructorCandidates, pendingEnrollmentCount, pendingLeadCount, pendingDocumentCount }: AdminDashboardOverviewProps) {
     const oldestJustification = summary.pendingCases.oldestJustification
     const justificationsHref = oldestJustification
         ? `/dashboard/admin/asistencia?tab=pase&classId=${encodeURIComponent(oldestJustification.classId)}&date=${oldestJustification.date}`
@@ -39,6 +41,13 @@ export function AdminDashboardOverview({ summary, birthdays, instructorCandidate
             title: 'Inscripciones pendientes',
             count: pendingEnrollmentCount,
             detail: pendingEnrollmentCount === 0 ? 'Sin solicitudes por revisar' : `${pendingEnrollmentCount} solicitud${pendingEnrollmentCount === 1 ? '' : 'es'} por revisar`,
+        },
+        {
+            href: '/dashboard/admin/inscripciones#asistente',
+            icon: MessageCircle,
+            title: 'Clases de prueba y consultas',
+            count: pendingLeadCount,
+            detail: pendingLeadCount === 0 ? 'Sin pedidos del asistente' : `${pendingLeadCount} pedido${pendingLeadCount === 1 ? '' : 's'} del asistente por atender`,
         },
         {
             href: '/dashboard/admin/alumnos?docs=pending',

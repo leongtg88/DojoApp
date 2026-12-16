@@ -1,4 +1,5 @@
 import { db } from '@/lib/db'
+import { saveAssistantLead } from '@/lib/enrollment-assistant-lead'
 import { notifyPriceRequestByTelegram } from '@/lib/integrations/telegram'
 import { notifyPriceRequestByWhatsApp } from '@/lib/integrations/whatsapp'
 import { buildCotizacionText } from '@/lib/whatsapp'
@@ -86,29 +87,15 @@ export async function POST(request: Request) {
     })
 
     if (branch) {
-      await db.enrollment.upsert({
-        where: { contactEmail_status: { contactEmail: email, status: 'PENDING' } },
-        update: {
-          applicantName: data.nombre,
-          interest: 'Precios / Cotización',
-          quote: requested,
-          contactPhone: data.whatsapp || null,
-          notes: summary,
-          schoolId: branch.schoolId,
-          branchId: branch.id,
-        },
-        create: {
-          origin: 'ASSISTANT',
-          applicantName: data.nombre,
-          interest: 'Precios / Cotización',
-          quote: requested,
-          contactEmail: email,
-          contactPhone: data.whatsapp || null,
-          notes: summary,
-          schoolId: branch.schoolId,
-          branchId: branch.id,
-        },
-        select: { id: true },
+      // No sobrescribe una inscripción del formulario pendiente con ese correo.
+      await saveAssistantLead(email, {
+        applicantName: data.nombre,
+        interest: 'Precios / Cotización',
+        quote: requested,
+        contactPhone: data.whatsapp || null,
+        notes: summary,
+        schoolId: branch.schoolId,
+        branchId: branch.id,
       })
     }
   }

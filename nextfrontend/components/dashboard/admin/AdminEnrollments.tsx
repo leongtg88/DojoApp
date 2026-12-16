@@ -13,6 +13,13 @@ interface AdminEnrollmentsProps {
     enrollments: AdminEnrollmentSummary[]
 }
 
+/** El asistente guarda las cotizaciones con este interés (app/api/assistant/quote). */
+const QUOTE_INTEREST = 'Precios / Cotización'
+
+function leadKindLabel(enrollment: AdminEnrollmentSummary): string {
+    return enrollment.interest === QUOTE_INTEREST ? 'Cotización' : 'Clase de prueba'
+}
+
 export function AdminEnrollments({ enrollments }: AdminEnrollmentsProps) {
     const router = useRouter()
     const [selectedEnrollment, setSelectedEnrollment] = useState<AdminEnrollmentSummary | null>(null)
@@ -140,39 +147,67 @@ export function AdminEnrollments({ enrollments }: AdminEnrollmentsProps) {
         }
     }
 
+    const formEnrollments = enrollments.filter((enrollment) => enrollment.origin === 'FORM')
+    const leads = enrollments.filter((enrollment) => enrollment.origin === 'ASSISTANT')
+
+    function renderCard(enrollment: AdminEnrollmentSummary) {
+        const isLead = enrollment.origin === 'ASSISTANT'
+        return (
+            <li className="px-5 py-4" key={enrollment.id}>
+                <div className="flex flex-wrap items-center gap-2">
+                    <p className="text-sm font-semibold text-ink">{enrollment.applicantName ?? 'Nombre pendiente'}</p>
+                    {isLead && (
+                        <span className="rounded-full bg-surface-3 px-2 py-0.5 text-[11px] font-semibold text-ink-2">{leadKindLabel(enrollment)}</span>
+                    )}
+                </div>
+                <p className="mt-1 text-sm text-ink-2">{enrollment.contactEmail} · {enrollment.contactPhone ?? 'Sin teléfono'}</p>
+                <p className="mt-2 text-xs text-ink-3">{enrollment.interest ?? 'Sin programa'} · {enrollment.schedule ?? 'Sin horario'} · {enrollment.createdAtLabel ?? enrollment.createdAt}</p>
+                {isLead && enrollment.quote && <p className="mt-1 text-xs text-ink-2">Plan consultado: {enrollment.quote}</p>}
+                {isLead && enrollment.notes && <p className="mt-1 line-clamp-3 whitespace-pre-line text-xs text-ink-3">{enrollment.notes}</p>}
+                {enrollment.applicants.length > 0 && <p className="mt-1 text-xs font-semibold text-accent">{enrollment.applicants.length} aspirante{enrollment.applicants.length === 1 ? '' : 's'} pendiente{enrollment.applicants.length === 1 ? '' : 's'}</p>}
+                <div className="mt-3 flex flex-wrap items-center gap-2">
+                    <button className="rounded-md border border-cyan-500/40 px-3 py-2 text-sm font-semibold text-accent-text hover:bg-cyan-500/10 disabled:opacity-60" disabled={isSaving} onClick={() => openConversion(enrollment)} type="button">
+                        Convertir en alumno
+                    </button>
+                    <button className="inline-flex items-center gap-1.5 rounded-md border border-red-500/40 px-3 py-2 text-sm font-semibold text-danger-text hover:bg-red-500/10 disabled:opacity-60" disabled={isSaving} onClick={() => deleteEnrollment(enrollment)} type="button"><Trash2 aria-hidden="true" className="size-4" />Eliminar</button>
+                </div>
+            </li>
+        )
+    }
+
     return (
         <main className="mx-auto max-w-5xl px-4 py-8 sm:px-6 lg:px-8">
             <header>
                 <p className="text-xs font-semibold uppercase tracking-wide text-accent">Administración</p>
                 <h1 className="mt-2 font-display text-2xl font-extrabold text-ink">Inscripciones pendientes</h1>
-                <p className="mt-2 text-xs text-ink-3">Solicitudes recibidas desde el asistente de inscripción.</p>
+                <p className="mt-2 text-xs text-ink-3">Solicitudes recibidas desde el formulario de inscripción.</p>
             </header>
-            {enrollments.length === 0 ? (
-                <EmptyState
-                    action={{ label: 'Ver alumnos', href: '/dashboard/admin/alumnos' }}
-                    className="mt-7"
-                    description="Las nuevas solicitudes del asistente de inscripción aparecerán aquí para completar el expediente."
-                    icon={FilePlus2}
-                    title="No hay inscripciones pendientes"
-                />
-            ) : (
-                <ul className="mt-7 divide-y divide-edge rounded-lg border border-edge bg-surface-2">
-                    {enrollments.map((enrollment) => (
-                        <li className="px-5 py-4" key={enrollment.id}>
-                            <p className="text-sm font-semibold text-ink">{enrollment.applicantName ?? 'Nombre pendiente'}</p>
-                            <p className="mt-1 text-sm text-ink-2">{enrollment.contactEmail} · {enrollment.contactPhone ?? 'Sin teléfono'}</p>
-                            <p className="mt-2 text-xs text-ink-3">{enrollment.interest ?? 'Sin programa'} · {enrollment.schedule ?? 'Sin horario'} · {enrollment.createdAtLabel ?? enrollment.createdAt}</p>
-                            {enrollment.applicants.length > 0 && <p className="mt-1 text-xs font-semibold text-accent">{enrollment.applicants.length} aspirante{enrollment.applicants.length === 1 ? '' : 's'} pendiente{enrollment.applicants.length === 1 ? '' : 's'}</p>}
-                            <div className="mt-3 flex flex-wrap items-center gap-2">
-                                <button className="rounded-md border border-cyan-500/40 px-3 py-2 text-sm font-semibold text-accent-text hover:bg-cyan-500/10 disabled:opacity-60" disabled={isSaving} onClick={() => openConversion(enrollment)} type="button">
-                                    Convertir en alumno
-                                </button>
-                                <button className="inline-flex items-center gap-1.5 rounded-md border border-red-500/40 px-3 py-2 text-sm font-semibold text-danger-text hover:bg-red-500/10 disabled:opacity-60" disabled={isSaving} onClick={() => deleteEnrollment(enrollment)} type="button"><Trash2 aria-hidden="true" className="size-4" />Eliminar</button>
-                            </div>
-                        </li>
-                    ))}
-                </ul>
-            )}
+            <section aria-label="Inscripciones del formulario" id="formulario">
+                {formEnrollments.length === 0 ? (
+                    <EmptyState
+                        action={{ label: 'Ver alumnos', href: '/dashboard/admin/alumnos' }}
+                        className="mt-7"
+                        description="Las nuevas solicitudes del formulario de inscripción aparecerán aquí para completar el expediente."
+                        icon={FilePlus2}
+                        title="No hay inscripciones pendientes"
+                    />
+                ) : (
+                    <ul className="mt-7 divide-y divide-edge rounded-lg border border-edge bg-surface-2">
+                        {formEnrollments.map(renderCard)}
+                    </ul>
+                )}
+            </section>
+            <section aria-labelledby="leads-heading" className="mt-10 scroll-mt-20" id="asistente">
+                <h2 className="font-display text-lg font-bold text-ink" id="leads-heading">Clases de prueba y consultas</h2>
+                <p className="mt-1 text-xs text-ink-3">Pedidos del asistente del chat: clases de prueba y cotizaciones. Se eliminan solos a los 30 días si no se atienden.</p>
+                {leads.length === 0 ? (
+                    <p className="mt-4 rounded-lg border border-edge bg-surface-2 px-5 py-4 text-sm text-ink-3">No hay solicitudes del asistente.</p>
+                ) : (
+                    <ul className="mt-4 divide-y divide-edge rounded-lg border border-edge bg-surface-2">
+                        {leads.map(renderCard)}
+                    </ul>
+                )}
+            </section>
             {selectedEnrollment && (
                 <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm" onClick={() => setSelectedEnrollment(null)} role="dialog" aria-modal="true" aria-label="Completar expediente de alumno">
                     <form className="max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-lg border border-edge bg-surface-2 p-5" onClick={(event) => event.stopPropagation()} onSubmit={convertEnrollment}>

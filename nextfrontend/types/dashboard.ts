@@ -304,11 +304,15 @@ export interface AdminInstructorCandidate {
 
 export interface AdminEnrollmentSummary {
 	id: string
+	/** FORM = formulario de inscripción; ASSISTANT = clase de prueba o cotización del asistente. */
+	origin: 'FORM' | 'ASSISTANT'
 	applicantName: string | null
 	contactEmail: string
 	contactPhone: string | null
 	interest: string | null
 	schedule: string | null
+	quote: string | null
+	notes: string | null
 	status: string
 	createdAt: string
 	createdAtLabel?: string
