@@ -1,6 +1,7 @@
 import { db } from '@/lib/db'
 import { createPrivateDocumentUrl } from '@/lib/document-storage'
 import { ClassEnrollmentStatus } from '@/lib/generated/prisma'
+import { resolveDeclaredGender } from '@/lib/dashboard/declared-gender'
 import { ageFromDob, programForAge, resolveDefaultRank } from '@/lib/dashboard/program'
 import { computeBalance, formatTime, monthRange } from '@/lib/dashboard/balance'
 import { FREE_ABSENCES_PER_MONTH, evaluateExamRight, resolveAbsencePolicyAt, summarizeMonthlyAbsences } from '@/lib/dashboard/absence-policy'
@@ -73,6 +74,11 @@ export async function getStudentDashboardSummary(
     include: {
       user: { select: { email: true } },
       guardian: { select: { name: true, phone: true } },
+      enrollmentApplicant: { select: { profileData: true } },
+      enrollments: {
+        orderBy: { createdAt: 'desc' },
+        select: { applicants: { take: 2, select: { studentId: true, profileData: true } } },
+      },
       techniques: {
         include: {
           technique: true,
@@ -159,6 +165,17 @@ export async function getStudentDashboardSummary(
       ? (registrationData.guardian as { name?: string; relationship?: string })
       : null
 
+  // Una inscripción con un único aspirante sin enlazar solo puede ser la del
+  // alumno; con varios no se adivina cuál es.
+  const soleApplicantForms = student.enrollments
+    .filter(({ applicants }) => applicants.length === 1 && (applicants[0].studentId ?? student.id) === student.id)
+    .map(({ applicants }) => applicants[0].profileData)
+  const gender = resolveDeclaredGender(student.gender, [
+    student.enrollmentApplicant?.profileData,
+    registrationData,
+    ...soleApplicantForms,
+  ])
+
   const whatsappOptIn = await getWhatsappOptInSafe(student.userId)
 
   return {
@@ -166,7 +183,7 @@ export async function getStudentDashboardSummary(
       id: student.id,
       firstName: student.firstName,
       lastName: student.lastName,
-      gender: student.gender,
+      gender,
       email: student.user?.email ?? null,
       contactPhone: student.contactPhone,
       dateOfBirth: student.dateOfBirth.toISOString(),

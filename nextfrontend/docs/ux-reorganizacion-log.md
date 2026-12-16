@@ -1091,3 +1091,14 @@ Si se prefiere por ID, sustituir la condición por `u.id = '<ID_REAL_DEL_SENSEI>
   - T4 opcional (`StudentPracticeLog`) aplazado.
 - **Pendientes o dudas:** validación visual del badge/filtro (León); Fase 1b (cola cross-student) y Fase 1.5 (notificación `TECHNIQUE_READY_FOR_EVALUATION`) quedan para después.
 - **Actualización (2026-11-03):** el T4 opcional (`StudentPracticeLog` con "Ciclo X / umbral") se implementó en la rama `ux/ciclo-practice-log`; `pnpm test:integration` se ejecutó con Docker → **46 archivos / 423 pruebas en verde** (incluye los 6 casos de T6).
+
+---
+
+## Ajuste de UX-A5b · Orden del Inicio del alumno (2026-12-16)
+
+- **Pedido de León:** subir "Grado actual" en el Inicio.
+- **Escritorio (≥ md):** saludo → acción principal → grado actual → técnicas en foco → "Más detalles".
+- **Móvil (< md):** saludo sin el texto descriptivo → grado actual → acción principal → técnicas en foco → "Más detalles".
+- **Saludo:** se retira la etiqueta "Cinturón X" (repetía la tarjeta de grado). "Bienvenida"/"Bienvenido" según el género del perfil o, si falta, el sexo de su ficha en el formulario de inscripción (`lib/dashboard/declared-gender.ts`); sin ningún dato, "Bienvenido".
+- **Archivos:** `StudentDashboardOverview.tsx`, `StudentGreeting.tsx`, `lib/dashboard/student-queries.ts`, `lib/dashboard/declared-gender.ts`, `tests/component/student-dashboard-overview.test.tsx`, `tests/integration/student-gender-greeting.test.ts`.
+- **Desviación:** en móvil la acción principal queda debajo del grado, así que puede requerir scroll a 375 px (la guía pedía verla sin scroll).
