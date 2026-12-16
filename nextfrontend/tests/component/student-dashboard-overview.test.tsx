@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { render, screen } from '@testing-library/react'
 import { StudentDashboardOverview } from '@/components/dashboard/student/StudentDashboardOverview'
-import { kataSummary, summary, technique } from './fixtures'
+import { kataSummary, profile, summary, technique } from './fixtures'
 
 // Fase 4 · F4-01 — Resumen del alumno: saludo, grado, Budo Pass y técnicas en enfoque.
 describe('F4-01 · resumen del alumno', () => {
@@ -18,6 +18,18 @@ describe('F4-01 · resumen del alumno', () => {
     expect(screen.getByText(/Budo Pass/i)).toBeInTheDocument()
     expect(screen.getByTestId('primary-action-card')).toBeInTheDocument()
     expect(screen.getAllByText(/Kata Ichi/).length).toBeGreaterThan(0)
+  })
+
+  it.each([
+    ['FEMALE', 'Bienvenida, Ana'],
+    ['MALE', 'Bienvenido, Ana'],
+    ['PREFER_NOT_TO_SAY', 'Bienvenido, Ana'],
+    [null, 'Bienvenido, Ana'],
+  ])('el saludo concuerda con el género %s', (gender, expected) => {
+    render(<StudentDashboardOverview summary={summary({ profile: profile({ gender }) })} kataSummary={kataSummary()} />)
+
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(expected)
+    expect(screen.queryByText(/^Cinturón Blanco$/)).not.toBeInTheDocument()
   })
 
   it('deja los secundarios plegados en "Más detalles"', () => {

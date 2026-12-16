@@ -385,7 +385,7 @@ const WelcomeScreen = ({ onStart, onNavigateToHome }: { onStart: () => void; onN
           <ul className="space-y-2 text-stone-300 text-sm">
             <li className="flex items-start"><span className="text-amber-400 mr-2">•</span>El formulario consta de 4 secciones y toma aproximadamente 10-15 minutos completarlo</li>
             <li className="flex items-start"><span className="text-amber-400 mr-2">•</span>Necesitarás tener a mano los datos personales del alumno y contacto de padres/tutores</li>
-            <li className="flex items-start"><span className="text-amber-400 mr-2">•</span>Deberás cargar, en formato JPG, PNG o PDF y en campos separados: la foto del alumno con fondo blanco, y sus documentos de identidad. Adultos: cédula y pasaporte. Menores: partida de nacimiento y pasaporte. Todos son obligatorios.</li>
+            <li className="flex items-start"><span className="text-amber-400 mr-2">•</span>Deberás cargar, en formato JPG, PNG o PDF y en campos separados: la foto del alumno con fondo blanco, y sus documentos de identidad. Adultos: cédula y pasaporte (obligatorios). Menores: partida de nacimiento (obligatoria) y pasaporte (opcional).</li>
             <li className="flex items-start"><span className="text-amber-400 mr-2">•</span>Al finalizar, deberás aceptar las políticas y reglamentos del Dojo</li>
             <li className="flex items-start"><span className="text-amber-400 mr-2">•</span>Los campos marcados con <span className="text-red-400 mx-1">*</span> son obligatorios</li>
           </ul>
@@ -959,8 +959,8 @@ const ToseiGusokuForm = () => {
         const msg = validarArchivoBasico(hijo.partidaNacimiento, true);
         if (msg) { err.partidaNacimiento = msg; }
       }
-      if (!hijo.pasaporte) { err.pasaporte = `Pasaporte del hijo ${index + 1} requerido`; }
-      else {
+      // Opcional en menores: solo se valida si lo adjuntan.
+      if (hijo.pasaporte) {
         const msg = validarArchivoBasico(hijo.pasaporte, true);
         if (msg) { err.pasaporte = msg; }
       }
@@ -1560,7 +1560,7 @@ const ToseiGusokuForm = () => {
               <div className="border-t pt-4 mt-2">
                 <div className="bg-blue-50 border border-blue-200 rounded-lg p-4">
                   <h4 className="font-semibold text-blue-800">Datos de los hijos</h4>
-                  <p className="text-sm text-blue-600">Agrega uno o más hijos. Todos los campos son obligatorios.</p>
+                  <p className="text-sm text-blue-600">Agrega uno o más hijos. Los campos marcados con * son obligatorios.</p>
                 </div>
 
                 {formData.hijos.map((hijo, index) => (
@@ -1698,7 +1698,7 @@ const ToseiGusokuForm = () => {
                         onRemove={() => handleHijoDocumentoRemove(hijo.id, 'partidaNacimiento')}
                       />
                       <FileDropZone
-                        label="Pasaporte *"
+                        label="Pasaporte (opcional)"
                         files={hijo.pasaporte ? [hijo.pasaporte] : []}
                         previews={hijo.pasaportePreview ? [hijo.pasaportePreview] : []}
                         error={errors.hijos?.[index]?.pasaporte}
@@ -1724,7 +1724,7 @@ const ToseiGusokuForm = () => {
           <div className="space-y-6">
             <div className="bg-blue-50 border border-blue-200 rounded-lg p-4">
               <h4 className="font-semibold text-blue-800">Datos de los hijos</h4>
-              <p className="text-sm text-blue-600">Agrega uno o más hijos. Todos los campos son obligatorios.</p>
+              <p className="text-sm text-blue-600">Agrega uno o más hijos. Los campos marcados con * son obligatorios.</p>
             </div>
 
             {formData.hijos.map((hijo, index) => (
@@ -1862,7 +1862,7 @@ const ToseiGusokuForm = () => {
                     onRemove={() => handleHijoDocumentoRemove(hijo.id, 'partidaNacimiento')}
                   />
                   <FileDropZone
-                    label="Pasaporte *"
+                    label="Pasaporte (opcional)"
                     files={hijo.pasaporte ? [hijo.pasaporte] : []}
                     previews={hijo.pasaportePreview ? [hijo.pasaportePreview] : []}
                     error={errors.hijos?.[index]?.pasaporte}

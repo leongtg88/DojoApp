@@ -2,12 +2,15 @@ import type { KihonCategory, KumiteCategory, TechniqueCategory } from '@/types/d
 import { KIHON_CATEGORIES, KIHON_CATEGORY_LABELS } from './kihon-categories'
 import { KUMITE_CATEGORIES, KUMITE_CATEGORY_LABELS } from './kumite-categories'
 
-const KIHON_ACCENT = 'bg-[#00617f]'
-const KUMITE_ACCENT = 'bg-[#dc2626]'
-const CATEGORY_ACCENTS: Record<'KATA' | 'BUNKAI', string> = {
+/** Color de cada categoría; compartido por el syllabus y el registro de práctica. */
+export const TECHNIQUE_CATEGORY_ACCENTS: Record<TechniqueCategory, string> = {
+  KIHON: 'bg-[#00617f]',
   KATA: 'bg-[#666028]',
+  KUMITE: 'bg-[#dc2626]',
   BUNKAI: 'bg-[#b8b070]',
 }
+const KIHON_ACCENT = TECHNIQUE_CATEGORY_ACCENTS.KIHON
+const KUMITE_ACCENT = TECHNIQUE_CATEGORY_ACCENTS.KUMITE
 
 export interface CategorizedTechnique {
   category: TechniqueCategory
@@ -68,11 +71,11 @@ export function buildTechniqueSections<T extends CategorizedTechnique>(technique
 
   const kata = techniques.filter(({ category }) => category === 'KATA')
   if (kata.length > 0) {
-    sections.push({ key: 'KATA', label: 'Kata', accent: CATEGORY_ACCENTS.KATA, items: byGradeOrder(kata) })
+    sections.push({ key: 'KATA', label: 'Kata', accent: TECHNIQUE_CATEGORY_ACCENTS.KATA, items: byGradeOrder(kata) })
   }
   const bunkai = techniques.filter(({ category }) => category === 'BUNKAI')
   if (bunkai.length > 0) {
-    sections.push({ key: 'BUNKAI', label: 'Bunkai', accent: CATEGORY_ACCENTS.BUNKAI, items: byGradeOrder(bunkai) })
+    sections.push({ key: 'BUNKAI', label: 'Bunkai', accent: TECHNIQUE_CATEGORY_ACCENTS.BUNKAI, items: byGradeOrder(bunkai) })
   }
 
   return sections

@@ -14,6 +14,7 @@ const { createSchool, createBranch, createStudent, createTechnique, createUser, 
 const { assignTechniquesToTargets } = await import('@/lib/dashboard/technique-assign')
 const { registerPracticeLogs } = await import('@/lib/dashboard/technique-reps')
 const { getInstructorTechniqueReview } = await import('@/lib/dashboard/instructor-queries')
+const { getStudentAttendancePunchData } = await import('@/lib/dashboard/student-queries')
 
 beforeEach(resetDb)
 
@@ -67,6 +68,17 @@ describe('evaluation-cycle · integración', () => {
     expect(row.readyForEvaluation).toBe(false)
     expect(row.remainingReps).toBe(1)
     expect(row.cycleBlockedReason).toBe('REPS')
+  })
+
+  it('el registro del alumno recibe la técnica como lista al completar el ciclo', async () => {
+    const { student, technique } = await setupCycle('KATA')
+    const option = async () => (await getStudentAttendancePunchData(student.id))!.practiceTechniques.find(({ id }) => id === technique.id)
+
+    await registerPracticeLogs(student.id, [{ techniqueId: technique.id, repetitions: 19, place: PracticePlace.DOJO }])
+    expect(await option()).toMatchObject({ cycleReps: 19, readyForEvaluation: false })
+
+    await registerPracticeLogs(student.id, [{ techniqueId: technique.id, repetitions: 1, place: PracticePlace.DOJO }])
+    expect(await option()).toMatchObject({ cycleReps: 20, readyForEvaluation: true })
   })
 
   it('bloquea por cadencia si la última evaluación fue hace 3 días', async () => {

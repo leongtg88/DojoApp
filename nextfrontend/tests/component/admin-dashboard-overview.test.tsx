@@ -20,6 +20,7 @@ const baseProps = {
   instructorCandidates: [],
   pendingDocumentCount: 0,
   pendingEnrollmentCount: 0,
+  pendingLeadCount: 0,
   summary,
 }
 
@@ -36,6 +37,18 @@ describe('UX-B5.1 · filas de Hoy', () => {
     expect(screen.getByRole('link', { name: /Justificaciones pendientes/i }).getAttribute('href')).toBe(
       '/dashboard/admin/asistencia?tab=pase&classId=clase-antigua&date=2026-10-19',
     )
+  })
+
+  it('separa inscripciones del formulario de las clases de prueba del asistente', () => {
+    render(<AdminDashboardOverview {...baseProps} pendingEnrollmentCount={1} pendingLeadCount={3} />)
+
+    const inscripciones = screen.getByRole('link', { name: /Inscripciones pendientes/i })
+    expect(inscripciones.getAttribute('href')).toBe('/dashboard/admin/inscripciones')
+    expect(inscripciones.textContent).toContain('1 solicitud por revisar')
+
+    const leads = screen.getByRole('link', { name: /Clases de prueba y consultas/i })
+    expect(leads.getAttribute('href')).toBe('/dashboard/admin/inscripciones#asistente')
+    expect(leads.textContent).toContain('3 pedidos del asistente por atender')
   })
 
   it('con contador pendiente pero sin justificación más antigua cae en la pestaña de pase', () => {

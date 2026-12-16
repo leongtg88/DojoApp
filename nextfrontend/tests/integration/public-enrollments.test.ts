@@ -80,6 +80,78 @@ describe('flujo público · inscripción', () => {
   })
 })
 
+// El asistente nunca pisa una inscripción del formulario que siga pendiente.
+describe('flujo público · asistente frente a inscripción del formulario', () => {
+  async function seedFormEnrollment(email: string) {
+    const school = await createSchool()
+    const branch = await createBranch(school.id)
+    return db.enrollment.create({
+      data: {
+        origin: 'FORM',
+        status: 'PENDING',
+        contactEmail: email,
+        contactPhone: '8091112222',
+        applicantName: 'Hijo Formulario',
+        interest: 'Niños 8+',
+        schoolId: school.id,
+        branchId: branch.id,
+      },
+    })
+  }
+
+  it('la clase de prueba no sobrescribe la inscripción del formulario', async () => {
+    const form = await seedFormEnrollment('ana@test.dev')
+
+    const res = await enrollmentsRoute.POST(jsonRequest('http://t/api/enrollments', 'POST', validEnrollment))
+
+    expect(res.status).toBe(200)
+    expect((await readJson<{ id: string }>(res)).id).toBe(form.id)
+    expect(await db.enrollment.count()).toBe(1)
+    const after = await db.enrollment.findUniqueOrThrow({ where: { id: form.id } })
+    expect(after).toMatchObject({
+      origin: 'FORM',
+      applicantName: 'Hijo Formulario',
+      interest: 'Niños 8+',
+      contactPhone: '8091112222',
+      schedule: null,
+      notes: null,
+    })
+  })
+
+  it('la cotización no sobrescribe la inscripción del formulario', async () => {
+    const form = await seedFormEnrollment('beto@test.dev')
+
+    const res = await quoteRoute.POST(
+      jsonRequest('http://t/api/assistant/quote', 'POST', {
+        nombre: 'Beto',
+        email: 'beto@test.dev',
+        plan_seleccionado: 'Plan Básico',
+        plan_precio: 'RD$3,500',
+      }),
+    )
+
+    expect(res.status).toBe(200)
+    const after = await db.enrollment.findUniqueOrThrow({ where: { id: form.id } })
+    expect(after).toMatchObject({ origin: 'FORM', applicantName: 'Hijo Formulario', interest: 'Niños 8+', quote: null, notes: null })
+  })
+
+  it('un lead del asistente sí se actualiza con un nuevo pedido del asistente', async () => {
+    const school = await createSchool()
+    await createBranch(school.id)
+
+    await quoteRoute.POST(
+      jsonRequest('http://t/api/assistant/quote', 'POST', {
+        nombre: 'Ana', email: 'ana@test.dev', plan_seleccionado: 'Plan Básico', plan_precio: 'RD$3,500',
+      }),
+    )
+    await enrollmentsRoute.POST(jsonRequest('http://t/api/enrollments', 'POST', validEnrollment))
+
+    const lead = await db.enrollment.findFirstOrThrow()
+    expect(await db.enrollment.count()).toBe(1)
+    expect(lead).toMatchObject({ origin: 'ASSISTANT', applicantName: 'Ana Familia', interest: 'Adulto', schedule: 'Tarde' })
+  })
+})
+
 // Flujo público · Cotización de precios.
 describe('flujo público · cotización', () => {
   it('acepta la solicitud y registra una solicitud de precios si hay correo', async () => {

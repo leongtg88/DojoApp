@@ -304,11 +304,15 @@ export interface AdminInstructorCandidate {
 
 export interface AdminEnrollmentSummary {
 	id: string
+	/** FORM = formulario de inscripción; ASSISTANT = clase de prueba o cotización del asistente. */
+	origin: 'FORM' | 'ASSISTANT'
 	applicantName: string | null
 	contactEmail: string
 	contactPhone: string | null
 	interest: string | null
 	schedule: string | null
+	quote: string | null
+	notes: string | null
 	status: string
 	createdAt: string
 	createdAtLabel?: string
@@ -826,6 +830,8 @@ export interface StudentPracticeTechniqueOption {
 	cycleReps: number
 	/** Umbral del ciclo (KATA/KIHON asignadas; 0 en el resto). */
 	cycleThreshold: number
+	/** Cumplió volumen y cadencia del ciclo: el sensei ya puede evaluarla. */
+	readyForEvaluation: boolean
 	/** Grados de introducción de la kata (uno por programa). Vacío si no es kata. */
 	kataLevels: StudentPracticeKataLevel[]
 }

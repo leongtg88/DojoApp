@@ -10,7 +10,14 @@ const {
   createPlan,
   createClass,
 } = await import('./fixtures')
-const { getAdminDashboardSummary, getAdminStudents, getAdminAttendanceRoster } = await import(
+const {
+  getAdminDashboardSummary,
+  getAdminStudents,
+  getAdminAttendanceRoster,
+  getAdminPendingEnrollmentCount,
+  getAdminPendingLeadCount,
+  getAdminEnrollments,
+} = await import(
   '@/lib/dashboard/admin-queries'
 )
 
@@ -97,6 +104,25 @@ describe('UX-B5.1 · pendientes de Hoy', () => {
     const summaryB = await getAdminDashboardSummary(b.admin.id)
     expect(summaryB!.pendingCases.noPlan).toBe(1)
     expect(summaryB!.pendingCases.noSchedule).toBe(1)
+  })
+
+  it('separa inscripciones del formulario de las clases de prueba del asistente', async () => {
+    const a = await setupSchool('Escuela Inscripciones')
+    const base = { schoolId: a.school.id, branchId: a.branch.id, status: 'PENDING' as const }
+
+    await db.enrollment.create({ data: { ...base, origin: 'FORM', contactEmail: 'form@test.dev', applicantName: 'Formulario' } })
+    await db.enrollment.create({ data: { ...base, origin: 'ASSISTANT', contactEmail: 'prueba@test.dev', applicantName: 'Clase de prueba' } })
+    await db.enrollment.create({ data: { ...base, origin: 'ASSISTANT', contactEmail: 'precios@test.dev', interest: 'Precios / Cotización' } })
+    await db.enrollment.create({ data: { ...base, origin: 'FORM', contactEmail: 'ya@test.dev', status: 'ENROLLED' } })
+
+    expect(await getAdminPendingEnrollmentCount(a.admin.id)).toBe(1)
+    expect(await getAdminPendingLeadCount(a.admin.id)).toBe(2)
+
+    // La página recibe todas las pendientes con su origen, y separa por él.
+    const list = await getAdminEnrollments(a.admin.id)
+    expect(list!.filter((enrollment) => enrollment.origin === 'FORM')).toHaveLength(1)
+    expect(list!.filter((enrollment) => enrollment.origin === 'ASSISTANT')).toHaveLength(2)
+    expect(list!.some((enrollment) => enrollment.contactEmail === 'ya@test.dev')).toBe(false)
   })
 
   it('la fila de justificaciones cuenta lo mismo que el roster y enlaza a la más antigua', async () => {

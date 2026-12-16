@@ -1,5 +1,6 @@
 import { db } from '@/lib/db'
 import { buildEnrollmentExportRecord } from '@/lib/dashboard/student-export'
+import { saveAssistantLead } from '@/lib/enrollment-assistant-lead'
 import { postToN8n } from '@/lib/integrations/n8n'
 import { notifyEnrollmentByTelegram } from '@/lib/integrations/telegram'
 import { notifyEnrollmentByWhatsApp } from '@/lib/integrations/whatsapp'
@@ -57,48 +58,36 @@ export async function POST(request: Request) {
   }
 
   const quote = [data.plan_seleccionado, data.plan_precio].filter(Boolean).join(' · ') || null
-  const enrollment = await db.enrollment.upsert({
-    where: { contactEmail_status: { contactEmail: email, status: 'PENDING' } },
-    update: {
-      applicantName: data.nombre,
-      interest: data.programa || data.tipo,
-      schedule: data.horario_pref || null,
-      quote,
-      contactPhone: data.whatsapp || null,
-      notes: data.nota || null,
-      schoolId: branch.schoolId,
-      branchId: branch.id,
-    },
-    create: {
-      origin: 'ASSISTANT',
-      applicantName: data.nombre,
-      interest: data.programa || data.tipo,
-      schedule: data.horario_pref || null,
-      quote,
-      contactEmail: email,
-      contactPhone: data.whatsapp || null,
-      notes: data.nota || null,
-      schoolId: branch.schoolId,
-      branchId: branch.id,
-    },
-    select: { id: true },
+  // Si ese correo ya tiene una inscripción del formulario pendiente, no se toca:
+  // los avisos (Telegram/WhatsApp/push) igual salen para que el dojo vea el pedido.
+  const lead = await saveAssistantLead(email, {
+    applicantName: data.nombre,
+    interest: data.programa || data.tipo,
+    schedule: data.horario_pref || null,
+    quote,
+    contactPhone: data.whatsapp || null,
+    notes: data.nota || null,
+    schoolId: branch.schoolId,
+    branchId: branch.id,
   })
 
-  await postToN8n(
-    'enrollment.created',
-    buildEnrollmentExportRecord({
-      id: enrollment.id,
-      origin: 'ASSISTANT',
-      applicantName: data.nombre,
-      contactEmail: email,
-      contactPhone: data.whatsapp || null,
-      interest: data.programa || data.tipo,
-      schedule: data.horario_pref || null,
-      quote,
-      notes: data.nota || null,
-      createdAt: new Date(),
-    }),
-  )
+  if (lead.status === 'saved') {
+    await postToN8n(
+      'enrollment.created',
+      buildEnrollmentExportRecord({
+        id: lead.id,
+        origin: 'ASSISTANT',
+        applicantName: data.nombre,
+        contactEmail: email,
+        contactPhone: data.whatsapp || null,
+        interest: data.programa || data.tipo,
+        schedule: data.horario_pref || null,
+        quote,
+        notes: data.nota || null,
+        createdAt: new Date(),
+      }),
+    )
+  }
 
   await sendPushToSchoolAdmins(branch.schoolId, {
     title: 'Nueva inscripción',
@@ -120,5 +109,5 @@ export async function POST(request: Request) {
     interest: data.programa || data.tipo,
   })
 
-  return NextResponse.json({ ok: true, id: enrollment.id })
+  return NextResponse.json({ ok: true, id: lead.id })
 }

@@ -15,9 +15,10 @@ interface StudentDashboardOverviewProps {
 /**
  * UX-A5b · Nuevo Inicio del alumno.
  *
- * Orden: saludo → UNA acción principal → técnicas en foco → camino al próximo
- * cinturón → secundarios plegados. Los datos vienen del resumen y del progreso
- * que la página ya consulta; no se añaden consultas nuevas.
+ * Orden en escritorio: saludo → UNA acción principal → grado actual → técnicas
+ * en foco → secundarios plegados. En móvil (< md) el grado actual va antes de la
+ * acción principal. Los datos vienen del resumen y del progreso que la página ya
+ * consulta; no se añaden consultas nuevas.
  */
 export function StudentDashboardOverview({ summary, kataSummary }: StudentDashboardOverviewProps) {
     const { attendance, profile, techniques, upcomingClasses } = summary
@@ -30,26 +31,28 @@ export function StudentDashboardOverview({ summary, kataSummary }: StudentDashbo
         <main className="mx-auto max-w-6xl px-4 py-8 sm:px-6 lg:px-8">
             <StudentGreeting profile={profile} />
 
-            <PrimaryActionCard
-                classes={upcomingClasses}
-                focusTechniqueName={focusTechniqueName}
-                pendingRecoveries={pendingRecoveries}
-                studentId={profile.id}
-            />
+            <div className="flex flex-col">
+                <PrimaryActionCard
+                    classes={upcomingClasses}
+                    focusTechniqueName={focusTechniqueName}
+                    pendingRecoveries={pendingRecoveries}
+                    studentId={profile.id}
+                />
 
-            <div className="mt-5">
-                <FocusTechniquesList limit={3} studentId={profile.id} techniques={techniques} />
+                <div className="order-first mt-5 md:order-none">
+                    <MartialGradeCard
+                        approvedTechniques={approvedTechniques}
+                        grado={kataSummary?.grado}
+                        rank={profile.currentRank}
+                        studentId={profile.id}
+                        studentName={studentName}
+                        totalTechniques={techniques.length}
+                    />
+                </div>
             </div>
 
             <div className="mt-5">
-                <MartialGradeCard
-                    approvedTechniques={approvedTechniques}
-                    grado={kataSummary?.grado}
-                    rank={profile.currentRank}
-                    studentId={profile.id}
-                    studentName={studentName}
-                    totalTechniques={techniques.length}
-                />
+                <FocusTechniquesList limit={3} studentId={profile.id} techniques={techniques} />
             </div>
 
             <details className="mt-5 rounded-lg border border-edge bg-surface-2">

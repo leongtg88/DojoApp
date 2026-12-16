@@ -1,6 +1,6 @@
 import { auth } from '@/auth'
 import Link from 'next/link'
-import { ChevronRight } from 'lucide-react'
+import { TiedBeltIcon } from '@/components/dashboard/shared/TiedBeltIcon'
 import { StudentPracticeLog } from '@/components/dashboard/student/StudentPracticeLog'
 import { StudentSyllabus } from '@/components/dashboard/student/StudentSyllabus'
 import { getStudentAttendancePunchData, getStudentDashboardSummary } from '@/lib/dashboard/student-queries'
@@ -39,22 +39,24 @@ export default async function StudentTrainingPage({ searchParams }: StudentTrain
         redirect('/dashboard/estudiante')
     }
 
+    const rank = summary.profile.currentRank
+
     return (
         <main className="mx-auto max-w-4xl px-4 py-8 sm:px-6 lg:px-8">
-            <div className="flex flex-wrap items-end justify-between gap-3">
-                <div>
+            <div className="flex items-start justify-between gap-3 sm:items-end">
+                <div className="min-w-0">
                     <p className="text-xs font-semibold uppercase tracking-wide text-accent">Portal del estudiante</p>
                     <h1 className="mt-2 font-display text-2xl font-extrabold text-ink">Entrenar</h1>
                     <p className="mt-2 text-xs text-ink-3">Tus katas y técnicas, y el registro de tu práctica.</p>
                 </div>
-                <Link className="inline-flex min-h-11 items-center gap-1 rounded-md border border-edge-strong bg-surface-1 px-3 py-2 text-xs font-bold text-accent transition-colors hover:bg-surface-3" href={`/dashboard/estudiante/progreso${view.studentId ? `?estudiante=${encodeURIComponent(view.studentId)}` : ''}`}>
+                <Link className="inline-flex min-h-11 shrink-0 flex-col items-center gap-1 rounded-md border border-edge-strong bg-surface-2 px-3 py-2 text-xs font-bold text-accent transition-colors hover:bg-surface-3 sm:flex-row sm:gap-2" href={`/dashboard/estudiante/progreso${view.studentId ? `?estudiante=${encodeURIComponent(view.studentId)}` : ''}`}>
+                    <TiedBeltIcon beltColor={rank?.beltColor} beltSecondaryColor={rank?.beltSecondaryColor} className="h-9 w-11 text-ink-4 sm:h-7 sm:w-9" />
                     Ver mi grado
-                    <ChevronRight aria-hidden="true" className="size-3.5" />
                 </Link>
             </div>
 
             <div className="mt-7 space-y-6">
-                <StudentPracticeLog program={data.program} studentId={view.studentId} techniques={data.practiceTechniques} />
+                <StudentPracticeLog key={view.studentId} program={data.program} studentId={view.studentId} techniques={data.practiceTechniques} />
                 <StudentSyllabus techniques={summary.techniques} />
             </div>
         </main>
