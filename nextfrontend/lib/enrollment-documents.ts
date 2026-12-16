@@ -26,10 +26,11 @@ export const MAX_DOCUMENTS_PER_APPLICANT = 5
 export const MAX_DOCUMENTS_PER_SUBMISSION = 50
 
 // Documentos obligatorios según el rol del aspirante dentro de la inscripción.
+// El pasaporte de los menores es opcional: se guarda si lo adjuntan.
 export function requiredDocumentsFor(rol: 'adulto' | 'menor'): DocumentKey[] {
   return rol === 'adulto'
     ? ['PROFILE_PHOTO', 'IDENTITY', 'PASSPORT']
-    : ['PROFILE_PHOTO', 'BIRTH_CERTIFICATE', 'PASSPORT']
+    : ['PROFILE_PHOTO', 'BIRTH_CERTIFICATE']
 }
 
 // Rol de cada aspirante a partir del tipo de registro y su posición. En una
