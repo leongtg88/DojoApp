@@ -2,17 +2,18 @@
 
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
-import { CheckCheck, CircleDashed, ClipboardCheck, Clock, Info, Loader2, Plus, RefreshCw, Save, Search, Star, X } from 'lucide-react'
+import { CheckCheck, CircleDashed, ClipboardCheck, Clock, Info, Loader2, Plus, RefreshCw, Save, Search, Star, Target, X } from 'lucide-react'
 import type { InstructorTechniqueReview as TechniqueReview, StudentTechnique, TechniqueStatus } from '@/types/dashboard'
 import { KataBeltChip } from '../shared/KataBeltChip'
 import { TechniqueCatalogFilter } from '../shared/TechniqueCatalogFilter'
 import { KATA_CRITERION_KEYS, KATA_RUBRIC, MAX_KATA_CRITERION_SCORE, MIN_KATA_CRITERION_SCORE, averageKataCriteria, blockAverage, formatKataScore, isCompleteKataCriteria, parseKataCriteria } from '@/lib/dashboard/kata-rubric'
+import { suggestNextFocus } from '@/lib/dashboard/evaluation-cycle'
 
 interface InstructorTechniqueReviewProps {
     review: TechniqueReview
 }
 
-type StatusFilter = 'ALL' | TechniqueStatus
+type StatusFilter = 'ALL' | TechniqueStatus | 'READY'
 
 export function InstructorTechniqueReview({ review }: InstructorTechniqueReviewProps) {
     const router = useRouter()
@@ -58,13 +59,19 @@ export function InstructorTechniqueReview({ review }: InstructorTechniqueReviewP
     const unassignedTechniques = review.availableTechniques.filter(({ id }) => !assignedTechniqueIds.has(id))
     const normalizedSearch = searchTerm.trim().toLocaleLowerCase('es')
     const visibleTechniques = review.techniques.filter((technique) => {
-        const matchesStatus = statusFilter === 'ALL' || technique.status === statusFilter
+        const matchesStatus =
+            statusFilter === 'ALL'
+                ? true
+                : statusFilter === 'READY'
+                    ? technique.readyForEvaluation
+                    : technique.status === statusFilter
         const matchesSearch = !normalizedSearch || [technique.name, technique.description ?? '', technique.category]
             .some((value) => value.toLocaleLowerCase('es').includes(normalizedSearch))
 
         return matchesStatus && matchesSearch
     })
     const approvedCount = review.techniques.filter(({ status }) => status === 'APPROVED').length
+    const readyCount = review.techniques.filter(({ readyForEvaluation }) => readyForEvaluation).length
 
     return (
         <section className="mt-6 space-y-6">
@@ -116,6 +123,7 @@ export function InstructorTechniqueReview({ review }: InstructorTechniqueReviewP
                             <div className="flex gap-2 overflow-x-auto pb-1">
                                 {([
                                     ['ALL', 'Todas', review.techniques.length],
+                                    ['READY', 'Listas', readyCount],
                                     ['PENDING', 'Por practicar', review.techniques.filter(({ status }) => status === 'PENDING').length],
                                     ['IN_PROGRESS', 'En práctica', review.techniques.filter(({ status }) => status === 'IN_PROGRESS').length],
                                     ['APPROVED', 'Revisadas', approvedCount],
@@ -209,6 +217,12 @@ function TechniqueRow({
                     {technique.description && <p className="mt-1 text-xs text-ink-3">{technique.description}</p>}
                     {technique.practiceHours > 0 && <p className="mt-1.5 text-xs font-semibold text-ink-2"><Clock aria-hidden="true" className="mr-1 inline size-3.5 text-accent" />{technique.practiceHours}h de práctica</p>}
                     {technique.practiceRepetitions > 0 && <p className="mt-1 text-xs font-semibold text-ink-2"><RefreshCw aria-hidden="true" className="mr-1 inline size-3.5 text-accent" />{technique.practiceRepetitions} rep.{technique.targetRepetitions ? ` / ${technique.targetRepetitions}` : ''}</p>}
+                    {technique.cycleThreshold > 0 && (
+                        <div className="mt-1.5 flex flex-wrap items-center gap-2">
+                            <span className="inline-flex items-center text-xs font-semibold text-ink-2"><Target aria-hidden="true" className="mr-1 inline size-3.5 text-accent" />Ciclo {technique.cycleReps} / {technique.cycleThreshold}</span>
+                            <CycleStatusBadge technique={technique} />
+                        </div>
+                    )}
                 </div>
                 <div aria-label={`Estado de ${technique.name}`} className="inline-flex rounded-md border border-edge-strong bg-surface-1 p-1 text-xs font-bold">
                     {([
@@ -250,6 +264,27 @@ function TechniqueRow({
             )}
         </li>
     )
+}
+
+function CycleStatusBadge({ technique }: { technique: StudentTechnique }) {
+    if (technique.readyForEvaluation) {
+        return technique.evaluationRecommended ? (
+            <span className="rounded-md border border-emerald-500/30 bg-emerald-500/10 px-2 py-0.5 text-[11px] font-bold text-ok-text">Lista</span>
+        ) : (
+            <span className="rounded-md border border-amber-500/40 bg-amber-500/10 px-2 py-0.5 text-[11px] font-bold text-warn-text">Lista · sin evidencia en dojo</span>
+        )
+    }
+    if (technique.cycleBlockedReason === 'CADENCE') {
+        return (
+            <span className="rounded-md border border-amber-500/40 bg-amber-500/10 px-2 py-0.5 text-[11px] font-bold text-warn-text">
+                Cadencia: faltan {technique.cycleDaysRemaining} día{technique.cycleDaysRemaining === 1 ? '' : 's'}
+            </span>
+        )
+    }
+    if (technique.cycleBlockedReason === 'REPS') {
+        return <span className="rounded-md border border-edge-strong bg-surface-1 px-2 py-0.5 text-[11px] font-bold text-ink-3">Faltan {technique.remainingReps}</span>
+    }
+    return null
 }
 
 function KataEvaluationBlock({
@@ -343,6 +378,10 @@ function KataRubricForm({
     }
     const complete = isCompleteKataCriteria(entered)
     const total = complete ? averageKataCriteria(entered) : null
+    const lowestKey = complete
+        ? KATA_CRITERION_KEYS.reduce((lowest, key) => (lowest === null || entered[key] < entered[lowest] ? key : lowest), null as (typeof KATA_CRITERION_KEYS)[number] | null)
+        : null
+    const suggestion = complete && total !== null ? suggestNextFocus(total, entered) : null
 
     async function handleSave() {
         if (!complete || saving) return
@@ -395,12 +434,15 @@ function KataRubricForm({
                                     {block.criteria.map((criterion) => (
                                         <li className="grid grid-cols-[1fr_5rem] items-center gap-3" key={criterion.key}>
                                             <div className="min-w-0">
-                                                <p className="text-xs font-semibold text-ink-2">{criterion.label}</p>
+                                                <p className="text-xs font-semibold text-ink-2">
+                                                    {criterion.label}
+                                                    {complete && criterion.key === lowestKey && <span className="ml-1 text-[10px] font-bold text-warn-text">· menor nota</span>}
+                                                </p>
                                                 <p className="mt-0.5 text-[11px] leading-relaxed text-ink-3">{criterion.description}</p>
                                             </div>
                                             <input
                                                 aria-label={`${criterion.label} (0 a 10)`}
-                                                className="w-full rounded-md border border-edge-strong bg-surface-2 px-2 py-1.5 text-center text-sm font-semibold text-ink outline-none focus:border-cyan-500"
+                                                className={`w-full rounded-md border px-2 py-1.5 text-center text-sm font-semibold text-ink outline-none focus:border-cyan-500 ${complete && criterion.key === lowestKey ? 'border-amber-500 bg-amber-500/10' : 'border-edge-strong bg-surface-2'}`}
                                                 inputMode="numeric"
                                                 max={MAX_KATA_CRITERION_SCORE}
                                                 min={MIN_KATA_CRITERION_SCORE}
@@ -417,6 +459,13 @@ function KataRubricForm({
                         )
                     })}
                 </div>
+
+                {suggestion && (
+                    <div className="mt-4 flex items-start gap-2 rounded-lg border border-cyan-500/30 bg-cyan-500/10 p-3 text-xs leading-relaxed text-ink-2">
+                        <Target aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-accent" />
+                        <p><span className="font-bold text-accent-text">Próxima meta:</span> {suggestion}</p>
+                    </div>
+                )}
 
                 <div className="mt-4 grid gap-3 sm:grid-cols-2">
                     <label className="text-xs font-semibold text-ink-2" htmlFor={`kata-notes-${technique.id}`}><span className="inline-flex items-center gap-1"><Info aria-hidden="true" className="size-3.5 text-accent" />Observación del instructor</span><textarea className="mt-1.5 w-full rounded-md border border-edge-strong bg-surface-1 px-3 py-2 text-xs font-normal text-ink outline-none placeholder:text-ink-4 focus:border-cyan-500" id={`kata-notes-${technique.id}`} onChange={(event) => setNotes(event.target.value)} placeholder="Añade una observación técnica" rows={3} value={notes} /></label>

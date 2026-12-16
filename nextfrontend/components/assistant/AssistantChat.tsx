@@ -107,7 +107,9 @@ function AssistantChatInner() {
                   />
                 ),
               )}
-              {m.summary && chat.draft.tipo === 'cotizacion' && <PricingSummaryCard draft={chat.draft} />}
+              {m.summary && chat.draft.tipo === 'cotizacion' && (
+                <PricingSummaryCard draft={chat.draft} onQuoteChange={chat.setQuoteSelection} />
+              )}
               {m.summary && chat.draft.tipo !== 'cotizacion' && <SummaryCard data={chat.draft} />}
             </div>
           ),

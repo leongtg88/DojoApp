@@ -15,6 +15,7 @@ import {
 } from '@/lib/flow';
 import { validateAge, validateEmail, validateName, validateWhatsApp } from '@/lib/validation';
 import { buildWhatsAppLink, buildCotizacionLink, buildWhatsAppTextLink, buildEnrollmentWithCotizacionLink, WA_GENERIC_TEXT, WA_QUOTE_TEXT } from '@/lib/whatsapp';
+import { DEFAULT_COUNTS, planIdFromDraft, type QuoteSelection } from '@/lib/pricing/quote';
 
 export const EMPTY_DRAFT: EnrollmentDraft = {
   tipo: '',
@@ -219,7 +220,7 @@ function init(startNodeId?: FlowNodeId): ChatState {
   };
 }
 
-function buildWaUrl(kind: WaTextKind, draft: EnrollmentDraft): string {
+function buildWaUrl(kind: WaTextKind, draft: EnrollmentDraft, selection?: QuoteSelection): string {
   const payload = {
     nombre: draft.nombre,
     edad: draft.edad,
@@ -241,6 +242,9 @@ function buildWaUrl(kind: WaTextKind, draft: EnrollmentDraft): string {
           protecciones_precio: draft.protecciones_precio,
           descuento_seleccionado: draft.descuento_seleccionado,
           acuerdo_pago: draft.acuerdo_pago,
+          plan_id: planIdFromDraft(draft),
+          counts: selection?.counts,
+          members: selection?.members,
         });
       }
       return buildWhatsAppLink(payload);
@@ -255,6 +259,9 @@ function buildWaUrl(kind: WaTextKind, draft: EnrollmentDraft): string {
         protecciones_precio: draft.protecciones_precio,
         descuento_seleccionado: draft.descuento_seleccionado,
         acuerdo_pago: draft.acuerdo_pago,
+        plan_id: planIdFromDraft(draft),
+        counts: selection?.counts,
+        members: selection?.members,
       });
     case 'quote':
       return buildWhatsAppTextLink(WA_QUOTE_TEXT);
@@ -269,11 +276,20 @@ function buildWaUrl(kind: WaTextKind, draft: EnrollmentDraft): string {
 export default function useEnrollmentChat(startNodeId?: FlowNodeId) {
   const [state, dispatch] = useReducer(reducer, startNodeId, init);
   const sentQuotesRef = useRef<Set<string>>(new Set());
+  const quoteSelectionRef = useRef<QuoteSelection>({ counts: DEFAULT_COUNTS });
+
+  const setQuoteSelection = useCallback((selection: QuoteSelection) => {
+    quoteSelectionRef.current = selection;
+  }, []);
 
   const applyEffects = useCallback((effect: FlowEffect | undefined, draft: EnrollmentDraft) => {
     if (!effect) return;
+    const stored = quoteSelectionRef.current;
+    // Solo se usan las cantidades si pertenecen al descuento actual: al entrar al
+    // resumen el efecto del nodo corre antes de que la tarjeta reporte las suyas.
+    const selection = stored.descuento === draft.descuento_seleccionado ? stored : undefined;
     if (effect.openWhatsApp) {
-      const url = buildWaUrl(effect.waText ?? 'auto', draft);
+      const url = buildWaUrl(effect.waText ?? 'auto', draft, selection);
       window.open(url, '_blank', 'noopener,noreferrer');
     }
     if (effect.post === 'cotizacion') {
@@ -285,6 +301,7 @@ export default function useEnrollmentChat(startNodeId?: FlowNodeId) {
         draft.protecciones,
         draft.descuento_seleccionado,
         draft.acuerdo_pago ? '1' : '0',
+        selection ? `${selection.counts.mensualidades}/${selection.counts.uniformes}/${selection.counts.protecciones}/${selection.members?.join('+') ?? ''}` : 'auto',
       ].join('|');
       if (sentQuotesRef.current.has(signature)) return;
       sentQuotesRef.current.add(signature);
@@ -297,10 +314,13 @@ export default function useEnrollmentChat(startNodeId?: FlowNodeId) {
           email: draft.email,
           plan_seleccionado: draft.plan_seleccionado,
           plan_precio: draft.plan_precio,
+          plan_id: planIdFromDraft(draft),
           protecciones: draft.protecciones,
           protecciones_precio: draft.protecciones_precio,
           descuento_seleccionado: draft.descuento_seleccionado,
           acuerdo_pago: draft.acuerdo_pago,
+          counts: selection?.counts,
+          members: selection?.members,
         }),
       }).catch(() => {});
       return;
@@ -367,5 +387,5 @@ export default function useEnrollmentChat(startNodeId?: FlowNodeId) {
   const inputField = INPUT_FIELD[state.currentNodeId];
   const inputValue = inputField ? String(state.draft[inputField] ?? '') : '';
 
-  return { ...state, selectOption, submitText, selectCard, reset, goBack, canGoBack: state.history.length > 0, inputValue };
+  return { ...state, selectOption, submitText, selectCard, reset, goBack, canGoBack: state.history.length > 0, inputValue, setQuoteSelection };
 }

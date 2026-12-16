@@ -1,3 +1,10 @@
+import {
+  buildQuoteFromDraft,
+  formatRD,
+  type PlanId,
+  type QuoteCounts,
+} from '@/lib/pricing/quote';
+
 const WHATSAPP_NUMBER = '18296378733';
 
 type WhatsAppPayload = {
@@ -19,6 +26,9 @@ type CotizacionPayload = {
   protecciones_precio: string;
   descuento_seleccionado: string;
   acuerdo_pago: boolean;
+  plan_id?: PlanId;
+  counts?: Partial<QuoteCounts>;
+  members?: PlanId[];
 };
 
 export function buildWhatsAppLink(data: WhatsAppPayload): string {
@@ -63,6 +73,16 @@ export function buildCotizacionLink(data: CotizacionPayload): string {
 }
 
 export function buildCotizacionText(data: CotizacionPayload): string {
+  const quote = buildQuoteFromDraft(
+    {
+      plan_seleccionado: data.plan_seleccionado,
+      plan_precio: data.plan_precio,
+      protecciones: data.protecciones,
+      descuento_seleccionado: data.descuento_seleccionado,
+    },
+    { counts: data.counts, members: data.members, planId: data.plan_id },
+  );
+
   const lines = [
     'Hola Sensei, quiero información de precios en Tosei Gusoku ',
     '',
@@ -73,23 +93,15 @@ export function buildCotizacionText(data: CotizacionPayload): string {
 
   if (data.email) lines.push(`- Email: ${data.email}`);
 
-  lines.push(
-    '',
-    ` Plan: ${data.plan_seleccionado} — ${data.plan_precio}`,
-  );
+  lines.push('', ` Plan: ${data.plan_seleccionado} — ${data.plan_precio}`);
 
-  if (data.protecciones.includes('Ambas')) {
-    lines.push(
-      '',
-      ' Protecciones:',
-      '  • Guantines manos — RD$2,500',
-      '  • Espinilleras pies — RD$2,900',
-    );
-  } else {
-    lines.push(
-      '',
-      ` Protecciones: ${data.protecciones} — ${data.protecciones_precio}`,
-    );
+  const uniqueCharges = quote.rows.filter((row) => row.category !== 'mensualidad');
+  if (uniqueCharges.length > 0) {
+    lines.push('', ' Cargos únicos (primer mes):');
+    for (const row of uniqueCharges) {
+      const units = row.units > 1 ? ` (${row.units})` : '';
+      lines.push(`• ${row.label}${units}: ${formatRD(row.discounted)}`);
+    }
   }
 
   if (data.descuento_seleccionado && data.descuento_seleccionado !== 'Ninguno') {
@@ -98,16 +110,9 @@ export function buildCotizacionText(data: CotizacionPayload): string {
 
   lines.push(
     '',
-    'Incluido:',
-    '• Carnet Federación: RD$1,200',
-    '• Sello Uniforme: RD$800',
-    '• Uniforme Principiante: RD$3,000',
+    ` Total estimado primer mes: ${formatRD(quote.totals.primerMes)}`,
+    ` Total desde el segundo mes: ${formatRD(quote.totals.segundoMes)}`,
   );
-
-  const planNum = Number(data.plan_precio.replace(/[^0-9]/g, ''));
-  const protNum = Number(data.protecciones_precio.replace(/[^0-9]/g, ''));
-  const total = planNum + protNum + 1200 + 800 + 3000;
-  lines.push('', `Total estimado primer mes: RD$${total.toLocaleString('es-DO')}`);
 
   if (data.acuerdo_pago) lines.push(' Necesito acuerdo de pago');
 

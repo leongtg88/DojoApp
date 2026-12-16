@@ -1,250 +1,22 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import type { EnrollmentDraft } from '@/lib/flow';
+import {
+  buildQuote,
+  defaultMensualidades,
+  descuentoIdFromDraft,
+  MULTI_MEMBER_PLANS,
+  parsePrice,
+  planIdFromDraft,
+  proteccionIdFromDraft,
+  type PlanId,
+  type QuoteCounts,
+  type QuoteSelection,
+} from '@/lib/pricing/quote';
 
-function parsePrice(price: string): number {
-  return Number(price.replace(/[^0-9]/g, '')) || 0;
-}
-
-type RowCategory = 'mensualidad' | 'inscripcion' | 'protecciones' | 'carnet' | 'sello' | 'uniforme';
-
-interface BreakdownRow {
-  label: string;
-  regular: number;
-  discounted: number;
-  units: number;
-  category: RowCategory;
-}
-
-function getCarnetTotal(count: number): { regular: number; discounted: number } {
-  const base = 1200;
-  const half = 600;
-  const regular = base * count;
-  const discounted = count === 1 ? base : base + half * (count - 1);
-  return { regular, discounted };
-}
-
-type CountState = { mensualidad: number; uniforme: number; protecciones: number };
-
-function isMultiRowMensualidad(descuento: string): boolean {
-  return descuento === 'Padre + hijo 5-7' || descuento === 'Hermanos mixtos (5-7 + 8+)';
-}
-
-function isAmbasProtecciones(draft: EnrollmentDraft): boolean {
-  return draft.protecciones.includes('Ambas');
-}
-
-function getInitialCounts(draft: EnrollmentDraft, hasDiscount: boolean): CountState {
-  if (!hasDiscount) {
-    return {
-      mensualidad: 1,
-      uniforme: 1,
-      protecciones: draft.protecciones_precio && draft.protecciones_precio !== 'RD$0' ? 1 : 0,
-    };
-  }
-  switch (draft.descuento_seleccionado) {
-    case '3 hermanos ambos 5-7':
-    case '3 hermanos 8+':
-      return { mensualidad: 3, uniforme: 3, protecciones: 3 };
-    default:
-      return { mensualidad: 2, uniforme: 2, protecciones: 2 };
-  }
-}
-
-function getMaxCounts(draft: EnrollmentDraft, hasDiscount: boolean): CountState {
-  if (!hasDiscount) {
-    return { mensualidad: 1, uniforme: 1, protecciones: 1 };
-  }
-  switch (draft.descuento_seleccionado) {
-    case '3 hermanos ambos 5-7':
-    case '3 hermanos 8+':
-      return { mensualidad: 3, uniforme: 3, protecciones: 3 };
-    default:
-      return { mensualidad: 2, uniforme: 2, protecciones: 2 };
-  }
-}
-
-function pushProteccionesRows(
-  rows: BreakdownRow[],
-  draft: EnrollmentDraft,
-  counts: CountState,
-  ambasCounts: { guantines: number; espinilleras: number } | undefined,
-  protNum: number,
-) {
-  if (counts.protecciones <= 0) return;
-  if (draft.protecciones.includes('Ambas') && ambasCounts) {
-    if (ambasCounts.guantines > 0) {
-      rows.push({ label: 'Guantines manos', regular: 2500 * ambasCounts.guantines, discounted: 2500 * ambasCounts.guantines, units: ambasCounts.guantines, category: 'protecciones' });
-    }
-    if (ambasCounts.espinilleras > 0) {
-      rows.push({ label: 'Espinilleras pies', regular: 2900 * ambasCounts.espinilleras, discounted: 2900 * ambasCounts.espinilleras, units: ambasCounts.espinilleras, category: 'protecciones' });
-    }
-  } else {
-    rows.push({ label: 'Protecciones', regular: protNum * counts.protecciones, discounted: protNum * counts.protecciones, units: counts.protecciones, category: 'protecciones' });
-  }
-}
-
-function getDiscountedBreakdown(draft: EnrollmentDraft, counts: CountState, ambasCounts?: { guantines: number; espinilleras: number }): BreakdownRow[] | null {
-  const descuento = draft.descuento_seleccionado;
-  const protNum = parsePrice(draft.protecciones_precio);
-  const sello = 800;
-  const uniforme = 3000;
-  const inscripcionFull = 3000;
-  const m = counts.mensualidad;
-
-  switch (descuento) {
-    case '2 hermanos ambos 5-7': {
-      const rows: BreakdownRow[] = [];
-      if (m > 0) {
-        const unitPrice = m >= 2 ? 3200 : 3500;
-        rows.push({ label: 'Plan mensual (2 hermanos 5-7)', regular: 3500 * m, discounted: unitPrice * m, units: m, category: 'mensualidad' });
-      }
-      if (m > 0) {
-        const inscDisc = m >= 2 ? inscripcionFull : inscripcionFull * m;
-        rows.push({ label: 'Inscripción', regular: inscripcionFull * m, discounted: inscDisc, units: m, category: 'inscripcion' });
-      }
-      pushProteccionesRows(rows, draft, counts, ambasCounts, protNum);
-      if (m > 0) {
-        const carnet = getCarnetTotal(m);
-        rows.push({ label: 'Carnet Federación', regular: carnet.regular, discounted: carnet.discounted, units: m, category: 'carnet' });
-      }
-      if (m > 0) {
-        rows.push({ label: 'Sello Uniforme', regular: sello * m, discounted: sello * m, units: m, category: 'sello' });
-      }
-      if (counts.uniforme > 0) {
-        rows.push({ label: 'Uniforme Principiante', regular: uniforme * counts.uniforme, discounted: uniforme * counts.uniforme, units: counts.uniforme, category: 'uniforme' });
-      }
-      return rows;
-    }
-    case '3 hermanos ambos 5-7': {
-      const rows: BreakdownRow[] = [];
-      if (m > 0) {
-        const unitPrice = m >= 2 ? 3200 : 3500;
-        rows.push({ label: 'Plan mensual (3 hermanos 5-7)', regular: 3500 * m, discounted: m >= 3 ? 7500 : unitPrice * m, units: m, category: 'mensualidad' });
-      }
-      if (m > 0) {
-        const inscDisc = m >= 3 ? inscripcionFull * 1.5 : m === 2 ? inscripcionFull : inscripcionFull * m;
-        rows.push({ label: 'Inscripción', regular: inscripcionFull * m, discounted: inscDisc, units: m, category: 'inscripcion' });
-      }
-      pushProteccionesRows(rows, draft, counts, ambasCounts, protNum);
-      if (m > 0) {
-        const carnet = getCarnetTotal(m);
-        rows.push({ label: 'Carnet Federación', regular: carnet.regular, discounted: carnet.discounted, units: m, category: 'carnet' });
-      }
-      if (m > 0) {
-        rows.push({ label: 'Sello Uniforme', regular: sello * m, discounted: sello * m, units: m, category: 'sello' });
-      }
-      if (counts.uniforme > 0) {
-        rows.push({ label: 'Uniforme Principiante', regular: uniforme * counts.uniforme, discounted: uniforme * counts.uniforme, units: counts.uniforme, category: 'uniforme' });
-      }
-      return rows;
-    }
-    case '(2 hermanos 8+) ó (Padre + hijo 8+)': {
-      const rows: BreakdownRow[] = [];
-      if (m > 0) {
-        const unitPrice = m >= 2 ? 3000 : 3300;
-        rows.push({ label: 'Plan mensual (2 hermanos/padre+hijo 8+)', regular: 3300 * m, discounted: unitPrice * m, units: m, category: 'mensualidad' });
-      }
-      if (m > 0) {
-        const inscDisc = m >= 2 ? inscripcionFull : inscripcionFull * m;
-        rows.push({ label: 'Inscripción', regular: inscripcionFull * m, discounted: inscDisc, units: m, category: 'inscripcion' });
-      }
-      pushProteccionesRows(rows, draft, counts, ambasCounts, protNum);
-      if (m > 0) {
-        const carnet = getCarnetTotal(m);
-        rows.push({ label: 'Carnet Federación', regular: carnet.regular, discounted: carnet.discounted, units: m, category: 'carnet' });
-      }
-      if (m > 0) {
-        rows.push({ label: 'Sello Uniforme', regular: sello * m, discounted: sello * m, units: m, category: 'sello' });
-      }
-      if (counts.uniforme > 0) {
-        rows.push({ label: 'Uniforme Principiante', regular: uniforme * counts.uniforme, discounted: uniforme * counts.uniforme, units: counts.uniforme, category: 'uniforme' });
-      }
-      return rows;
-    }
-    case '3 hermanos 8+': {
-      const rows: BreakdownRow[] = [];
-      if (m > 0) {
-        const unitPrice = m >= 2 ? 3000 : 3300;
-        rows.push({ label: 'Plan mensual (3 hermanos 8+)', regular: 3300 * m, discounted: m >= 3 ? 7500 : unitPrice * m, units: m, category: 'mensualidad' });
-      }
-      if (m > 0) {
-        const inscDisc = m >= 3 ? inscripcionFull * 1.5 : m === 2 ? inscripcionFull : inscripcionFull * m;
-        rows.push({ label: 'Inscripción', regular: inscripcionFull * m, discounted: inscDisc, units: m, category: 'inscripcion' });
-      }
-      pushProteccionesRows(rows, draft, counts, ambasCounts, protNum);
-      if (m > 0) {
-        const carnet = getCarnetTotal(m);
-        rows.push({ label: 'Carnet Federación', regular: carnet.regular, discounted: carnet.discounted, units: m, category: 'carnet' });
-      }
-      if (m > 0) {
-        rows.push({ label: 'Sello Uniforme', regular: sello * m, discounted: sello * m, units: m, category: 'sello' });
-      }
-      if (counts.uniforme > 0) {
-        rows.push({ label: 'Uniforme Principiante', regular: uniforme * counts.uniforme, discounted: uniforme * counts.uniforme, units: counts.uniforme, category: 'uniforme' });
-      }
-      return rows;
-    }
-    case 'Padre + hijo 5-7': {
-      const rows: BreakdownRow[] = [];
-      rows.push({ label: 'Plan mensual (padre 8+)', regular: 3300, discounted: 3000, units: 1, category: 'mensualidad' });
-      rows.push({ label: 'Plan mensual (hijo 5-7)', regular: 3500, discounted: 3200, units: 1, category: 'mensualidad' });
-      rows.push({ label: 'Inscripción', regular: inscripcionFull * 2, discounted: inscripcionFull, units: 2, category: 'inscripcion' });
-      pushProteccionesRows(rows, draft, counts, ambasCounts, protNum);
-      const carnet = getCarnetTotal(2);
-      rows.push({ label: 'Carnet Federación', regular: carnet.regular, discounted: carnet.discounted, units: 2, category: 'carnet' });
-      rows.push({ label: 'Sello Uniforme', regular: sello * 2, discounted: sello * 2, units: 2, category: 'sello' });
-      if (counts.uniforme > 0) {
-        rows.push({ label: 'Uniforme Principiante', regular: uniforme * counts.uniforme, discounted: uniforme * counts.uniforme, units: counts.uniforme, category: 'uniforme' });
-      }
-      return rows;
-    }
-    case 'Hermanos mixtos (5-7 + 8+)': {
-      const rows: BreakdownRow[] = [];
-      rows.push({ label: 'Plan mensual (hermano 5-7)', regular: 3500, discounted: 3200, units: 1, category: 'mensualidad' });
-      rows.push({ label: 'Plan mensual (hermano 8+)', regular: 3300, discounted: 3000, units: 1, category: 'mensualidad' });
-      rows.push({ label: 'Inscripción', regular: inscripcionFull * 2, discounted: inscripcionFull, units: 2, category: 'inscripcion' });
-      pushProteccionesRows(rows, draft, counts, ambasCounts, protNum);
-      const carnet = getCarnetTotal(2);
-      rows.push({ label: 'Carnet Federación', regular: carnet.regular, discounted: carnet.discounted, units: 2, category: 'carnet' });
-      rows.push({ label: 'Sello Uniforme', regular: sello * 2, discounted: sello * 2, units: 2, category: 'sello' });
-      if (counts.uniforme > 0) {
-        rows.push({ label: 'Uniforme Principiante', regular: uniforme * counts.uniforme, discounted: uniforme * counts.uniforme, units: counts.uniforme, category: 'uniforme' });
-      }
-      return rows;
-    }
-    default:
-      return null;
-  }
-}
-
-function getRegularBreakdown(draft: EnrollmentDraft, counts: CountState, ambasCounts?: { guantines: number; espinilleras: number }): BreakdownRow[] {
-  const planNum = parsePrice(draft.plan_precio);
-  const protNum = parsePrice(draft.protecciones_precio);
-  const rows: BreakdownRow[] = [];
-
-  if (counts.mensualidad > 0) {
-    rows.push({ label: draft.plan_seleccionado, regular: planNum * counts.mensualidad, discounted: planNum * counts.mensualidad, units: counts.mensualidad, category: 'mensualidad' });
-  }
-  if (counts.protecciones > 0) {
-    if (draft.protecciones.includes('Ambas') && ambasCounts) {
-      const g = ambasCounts.guantines;
-      const e = ambasCounts.espinilleras;
-      if (g > 0) rows.push({ label: 'Guantines manos', regular: 2500 * g, discounted: 2500 * g, units: g, category: 'protecciones' });
-      if (e > 0) rows.push({ label: 'Espinilleras pies', regular: 2900 * e, discounted: 2900 * e, units: e, category: 'protecciones' });
-    } else {
-      rows.push({ label: draft.protecciones, regular: protNum * counts.protecciones, discounted: protNum * counts.protecciones, units: counts.protecciones, category: 'protecciones' });
-    }
-  }
-  if (counts.mensualidad > 0) {
-    rows.push({ label: 'Carnet Federación', regular: 1200 * counts.mensualidad, discounted: 1200 * counts.mensualidad, units: counts.mensualidad, category: 'carnet' });
-  }
-  if (counts.mensualidad > 0) {
-    rows.push({ label: 'Sello Uniforme', regular: 800 * counts.mensualidad, discounted: 800 * counts.mensualidad, units: counts.mensualidad, category: 'sello' });
-  }
-  if (counts.uniforme > 0) {
-    rows.push({ label: 'Uniforme Principiante', regular: 3000 * counts.uniforme, discounted: 3000 * counts.uniforme, units: counts.uniforme, category: 'uniforme' });
-  }
-  return rows;
+interface PricingSummaryCardProps {
+  draft: EnrollmentDraft;
+  /** El hook lo usa para que el WhatsApp y el POST usen las mismas cantidades. */
+  onQuoteChange?: (selection: QuoteSelection) => void;
 }
 
 function Stepper({ label, count, max, onChange }: { label: string; count: number; max: number; onChange: (n: number) => void }) {
@@ -276,79 +48,85 @@ function Stepper({ label, count, max, onChange }: { label: string; count: number
 
 const BTN_CLS = 'flex h-6 w-6 items-center justify-center rounded border border-white/10 bg-white/5 text-xs font-medium text-gray-300 transition hover:bg-white/10 disabled:opacity-30';
 
-export default function PricingSummaryCard({ draft }: { draft: EnrollmentDraft }) {
-  const hasDiscount = Boolean(draft.descuento_seleccionado && draft.descuento_seleccionado !== 'Ninguno');
-  const descuento = draft.descuento_seleccionado ?? '';
-  const initialCounts = getInitialCounts(draft, hasDiscount);
-  const maxCounts = getMaxCounts(draft, hasDiscount);
-  const hasProtecciones = draft.protecciones_precio && draft.protecciones_precio !== 'RD$0';
-  const multiRow = hasDiscount && isMultiRowMensualidad(descuento);
-  const isAmbas = isAmbasProtecciones(draft);
+export default function PricingSummaryCard({ draft, onQuoteChange }: PricingSummaryCardProps) {
+  const descuento = descuentoIdFromDraft(draft);
+  const hasDiscount = descuento !== 'Ninguno';
+  const planId = planIdFromDraft(draft);
+  const proteccion = proteccionIdFromDraft(draft);
+  const multiplan = MULTI_MEMBER_PLANS[descuento];
+  const isAmbas = proteccion === 'ambas';
+  const hasProtecciones = proteccion !== 'ninguna';
 
-  const [mensualidadCount, setMensualidadCount] = useState(initialCounts.mensualidad);
-  const [uniformeCount, setUniformeCount] = useState(initialCounts.uniforme);
-  const [proteccionCount, setProteccionCount] = useState(initialCounts.protecciones);
+  const familySize = defaultMensualidades(descuento);
+  const initialMembers = multiplan ? multiplan.length : familySize;
+
+  const [mensualidadCount, setMensualidadCount] = useState(initialMembers);
+  const [uniformeCount, setUniformeCount] = useState(initialMembers);
+  const [proteccionCount, setProteccionCount] = useState(hasProtecciones ? familySize : 0);
   const [guantinesCount, setGuantinesCount] = useState(1);
   const [espinillerasCount, setEspinillerasCount] = useState(1);
-  const [hiddenMensualidades, setHiddenMensualidades] = useState<Set<string>>(new Set());
+  const [hiddenMensualidades, setHiddenMensualidades] = useState<Set<PlanId>>(new Set());
+
+  const members = multiplan
+    ? multiplan.filter((member) => !hiddenMensualidades.has(member.planId)).map((member) => member.planId)
+    : undefined;
+
+  const counts: QuoteCounts = {
+    mensualidades: multiplan ? (members ?? []).length : mensualidadCount,
+    uniformes: uniformeCount,
+    protecciones: proteccionCount,
+    guantines: guantinesCount,
+    espinilleras: espinillerasCount,
+  };
+
+  const quote = buildQuote({
+    planId,
+    proteccion,
+    descuento,
+    planUnitPrice: parsePrice(draft.plan_precio),
+    counts,
+    members,
+  });
+
+  useEffect(() => {
+    onQuoteChange?.({
+      counts: {
+        mensualidades: multiplan ? (members ?? []).length : mensualidadCount,
+        uniformes: uniformeCount,
+        protecciones: proteccionCount,
+        guantines: guantinesCount,
+        espinilleras: espinillerasCount,
+      },
+      members,
+      descuento,
+    });
+    // `members` se deriva de `hiddenMensualidades` y `descuento`.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [onQuoteChange, descuento, mensualidadCount, uniformeCount, proteccionCount, guantinesCount, espinillerasCount, hiddenMensualidades]);
 
   const toggleMensualidad = (label: string) => {
+    const entry = multiplan?.find((member) => member.label === label);
+    if (!entry) return;
     setHiddenMensualidades((prev) => {
       const next = new Set(prev);
-      if (next.has(label)) next.delete(label);
-      else next.add(label);
+      if (next.has(entry.planId)) next.delete(entry.planId);
+      else next.add(entry.planId);
       return next;
     });
   };
 
-  const ambasCounts = isAmbas ? { guantines: guantinesCount, espinilleras: espinillerasCount } : undefined;
-
-  let rows = hasDiscount
-    ? getDiscountedBreakdown(draft, { mensualidad: multiRow ? 2 : mensualidadCount, uniforme: uniformeCount, protecciones: proteccionCount }, ambasCounts)
-    : getRegularBreakdown(draft, { mensualidad: mensualidadCount, uniforme: uniformeCount, protecciones: proteccionCount }, ambasCounts);
-
-  if (multiRow && rows) {
-    const visibleMensualidades = rows.filter((r) => r.category === 'mensualidad' && !hiddenMensualidades.has(r.label));
-    const vmCount = visibleMensualidades.length;
-
-    rows = rows
-      .filter((r) => {
-        if (r.category === 'mensualidad') return !hiddenMensualidades.has(r.label);
-        if (r.category === 'inscripcion' || r.category === 'carnet') return vmCount > 0;
-        return true;
-      })
-      .map((r) => {
-        if (r.category === 'mensualidad' && vmCount === 1) {
-          const fullPrice = r.regular;
-          return { ...r, discounted: fullPrice };
-        }
-        if (r.category === 'inscripcion') {
-          const inscripcionFull = 3000;
-          const inscDisc = vmCount >= 2 ? inscripcionFull : inscripcionFull * vmCount;
-          return { ...r, regular: inscripcionFull * vmCount, discounted: inscDisc, units: vmCount };
-        }
-        if (r.category === 'carnet') {
-          const carnet = getCarnetTotal(vmCount);
-          return { ...r, regular: carnet.regular, discounted: carnet.discounted, units: vmCount };
-        }
-        if (r.category === 'sello') {
-          return { ...r, regular: 800 * vmCount, discounted: 800 * vmCount, units: vmCount };
-        }
-        return r;
-      });
-  }
-
-  const totalRegular = rows?.reduce((sum, r) => sum + r.regular, 0) ?? 0;
-  const totalDiscounted = rows?.reduce((sum, r) => sum + r.discounted, 0) ?? 0;
-  const totalSegundoMes = rows?.filter((r) => r.category === 'mensualidad').reduce((sum, r) => sum + r.discounted, 0) ?? 0;
-  const savings = totalRegular - totalDiscounted;
-  const savingsSegundoMes = rows?.filter((r) => r.category === 'mensualidad').reduce((sum, r) => sum + (r.regular - r.discounted), 0) ?? 0;
-
-  const hiddenMensualidadRows = multiRow
-    ? (getDiscountedBreakdown(draft, { mensualidad: 2, uniforme: 0, protecciones: 0 }) ?? []).filter(
-        (r) => r.category === 'mensualidad' && hiddenMensualidades.has(r.label),
-      )
-    : [];
+  const rows = quote.rows;
+  const totalRegular = rows.reduce((sum, row) => sum + row.regular, 0);
+  const totalDiscounted = quote.totals.primerMes;
+  const totalSegundoMes = quote.totals.segundoMes;
+  const savings = quote.totals.ahorro;
+  const savingsSegundoMes = rows
+    .filter((row) => row.category === 'mensualidad')
+    .reduce((sum, row) => sum + (row.regular - row.discounted), 0);
+  const hiddenMensualidadRows = multiplan ? multiplan.filter((member) => hiddenMensualidades.has(member.planId)) : [];
+  const maxMensualidades = multiplan ? 0 : familySize;
+  const maxUniforme = familySize;
+  const multiRow = Boolean(multiplan);
 
   return (
     <div className="max-w-[100%]  md:max-w-[85%] rounded-2xl border border-white/10 bg-zinc-800 p-3 text-sm shadow-sm">
@@ -367,7 +145,7 @@ export default function PricingSummaryCard({ draft }: { draft: EnrollmentDraft }
         {hasDiscount && (
           <section>
             <p className="mb-1 text-xs font-semibold uppercase tracking-wider text-gray-500">Descuento aplicado</p>
-            <p className="text-sm text-green-400">{draft.descuento_seleccionado}</p>
+            <p className="text-sm text-green-400">{descuento}</p>
             <p className="text-xs text-gray-500">Sujeto a verificación por el Sensei</p>
           </section>
         )}
@@ -390,21 +168,21 @@ export default function PricingSummaryCard({ draft }: { draft: EnrollmentDraft }
                 </tr>
               </thead>
               <tbody>
-                {rows?.map((r) => (
-                  <tr key={r.label} className="border-b border-white/5">
-                    <td className="px-2 py-1.5 text-gray-300">{r.label}</td>
-                    <td className="px-2 py-1.5 text-center font-medium text-white">{r.units}</td>
+                {rows.map((row) => (
+                  <tr key={row.label} className="border-b border-white/5">
+                    <td className="px-2 py-1.5 text-gray-300">{row.label}</td>
+                    <td className="px-2 py-1.5 text-center font-medium text-white">{row.units}</td>
                     {hasDiscount && (
-                      <td className={`px-2 py-1.5 text-right ${r.regular !== r.discounted ? 'text-gray-500 line-through' : 'text-gray-500'}`}>
-                        RD${r.regular.toLocaleString('es-DO')}
+                      <td className={`px-2 py-1.5 text-right ${row.regular !== row.discounted ? 'text-gray-500 line-through' : 'text-gray-500'}`}>
+                        RD${row.regular.toLocaleString('es-DO')}
                       </td>
                     )}
                     <td className="px-2 py-1.5 text-right font-medium text-white">
-                      RD${r.discounted.toLocaleString('es-DO')}
+                      RD${row.discounted.toLocaleString('es-DO')}
                     </td>
-                    {multiRow && r.category === 'mensualidad' && (
+                    {multiRow && row.category === 'mensualidad' && (
                       <td className="px-1 py-1.5 text-center">
-                        <button type="button" onClick={() => toggleMensualidad(r.label)} className={BTN_CLS}>
+                        <button type="button" onClick={() => toggleMensualidad(row.label)} className={BTN_CLS}>
                           ✕
                         </button>
                       </td>
@@ -426,10 +204,10 @@ export default function PricingSummaryCard({ draft }: { draft: EnrollmentDraft }
               <>
                 {hiddenMensualidadRows.length > 0 && (
                   <>
-                    {hiddenMensualidadRows.map((r) => (
-                      <div key={r.label} className="flex items-center justify-between py-1.5">
-                        <span className="text-xs text-gray-500 line-through">{r.label}</span>
-                        <button type="button" onClick={() => toggleMensualidad(r.label)} className={BTN_CLS}>
+                    {hiddenMensualidadRows.map((member) => (
+                      <div key={member.label} className="flex items-center justify-between py-1.5">
+                        <span className="text-xs text-gray-500 line-through">{member.label}</span>
+                        <button type="button" onClick={() => toggleMensualidad(member.label)} className={BTN_CLS}>
                           +
                         </button>
                       </div>
@@ -440,15 +218,15 @@ export default function PricingSummaryCard({ draft }: { draft: EnrollmentDraft }
               </>
             ) : (
               <>
-                <Stepper label="Mensualidades" count={mensualidadCount} max={maxCounts.mensualidad} onChange={setMensualidadCount} />
+                <Stepper label="Mensualidades" count={mensualidadCount} max={maxMensualidades} onChange={setMensualidadCount} />
                 <div className="border-t border-white/5" />
               </>
             )}
-            <Stepper label="Uniformes" count={uniformeCount} max={maxCounts.uniforme} onChange={setUniformeCount} />
+            <Stepper label="Uniformes" count={uniformeCount} max={maxUniforme} onChange={setUniformeCount} />
             {hasProtecciones && !isAmbas && (
               <>
                 <div className="border-t border-white/5" />
-                <Stepper label="Protecciones" count={proteccionCount} max={maxCounts.protecciones} onChange={setProteccionCount} />
+                <Stepper label="Protecciones" count={proteccionCount} max={maxUniforme} onChange={setProteccionCount} />
               </>
             )}
             {isAmbas && (
