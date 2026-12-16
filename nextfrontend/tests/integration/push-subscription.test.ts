@@ -65,4 +65,16 @@ describe('push · suscripción', () => {
     expect(res.status).toBe(200)
     expect(await db.pushSubscription.count()).toBe(1)
   })
+
+  it('al entrar otra persona en el mismo dispositivo, la suscripción pasa a su cuenta', async () => {
+    const previous = await loginAsUser()
+    await subscribeRoute.POST(jsonRequest('http://t/api/push/subscribe', 'POST', subscription))
+    const current = await loginAsUser()
+    await subscribeRoute.POST(jsonRequest('http://t/api/push/subscribe', 'POST', subscription))
+
+    const rows = await db.pushSubscription.findMany()
+    expect(rows).toHaveLength(1)
+    expect(rows[0].userId).toBe(current.id)
+    expect(rows[0].userId).not.toBe(previous.id)
+  })
 })

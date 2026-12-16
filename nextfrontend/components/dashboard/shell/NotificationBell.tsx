@@ -7,7 +7,7 @@ import type { NotificationView } from '@/lib/notifications/queries'
 import { buildNotificationHref } from '@/lib/notifications/links'
 import { NOTIFICATION_PRIORITY_STYLES, formatNotificationRelative } from '@/lib/notifications/format'
 import { setUnreadBadge } from '@/lib/badge'
-import { isStandalone } from '@/lib/pwa'
+import { PUSH_INSTALL_HINT, usePushNotifications } from '@/lib/push/client'
 import { useConfirm } from '@/components/dashboard/shared/useConfirm'
 
 interface NotificationBellProps {
@@ -20,35 +20,11 @@ interface NotificationResponse {
     unreadCount: number
 }
 
-type PushState = 'loading' | 'unsupported' | 'denied' | 'subscribed' | 'unsubscribed'
-
-const VAPID_PUBLIC_KEY = process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY
-
-function urlBase64ToUint8Array(base64String: string): Uint8Array {
-    const padding = '='.repeat((4 - (base64String.length % 4)) % 4)
-    const base64 = (base64String + padding).replace(/-/g, '+').replace(/_/g, '/')
-    const rawData = atob(base64)
-    const outputArray = new Uint8Array(rawData.length)
-    for (let i = 0; i < rawData.length; i++) {
-        outputArray[i] = rawData.charCodeAt(i)
-    }
-    return outputArray
-}
-
-function resolvePushState(): PushState {
-    if (typeof window === 'undefined') return 'loading'
-    if (!VAPID_PUBLIC_KEY || !('serviceWorker' in navigator) || !('PushManager' in window)) return 'unsupported'
-    if (Notification.permission === 'denied') return 'denied'
-    return 'loading'
-}
-
 export function NotificationBell({ initialUnreadCount = 0 }: NotificationBellProps) {
     const [open, setOpen] = useState(false)
     const [unreadCount, setUnreadCount] = useState(initialUnreadCount)
     const [items, setItems] = useState<NotificationView[]>([])
-    const [pushState, setPushState] = useState<PushState>(resolvePushState)
-    const [pushBusy, setPushBusy] = useState(false)
-    const [pushHint, setPushHint] = useState<string | null>(null)
+    const { state: pushState, busy: pushBusy, error: pushError, subscribe: subscribePush, unsubscribe: unsubscribePush } = usePushNotifications()
     const { confirm, dialog } = useConfirm()
     const containerRef = useRef<HTMLDivElement>(null)
 
@@ -83,26 +59,6 @@ export function NotificationBell({ initialUnreadCount = 0 }: NotificationBellPro
     useEffect(() => {
         setUnreadBadge(unreadCount)
     }, [unreadCount])
-
-    useEffect(() => {
-        if (pushState !== 'loading') return
-        if (!VAPID_PUBLIC_KEY) return
-
-        let active = true
-        navigator.serviceWorker.ready
-            .then((registration) => registration.pushManager.getSubscription())
-            .then((subscription) => {
-                if (active) setPushState(subscription ? 'subscribed' : 'unsubscribed')
-            })
-            .catch(() => {
-                if (active) setPushState('unsupported')
-            })
-
-        return () => {
-            active = false
-        }
-        // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [VAPID_PUBLIC_KEY])
 
     useEffect(() => {
         if (!open) return
@@ -164,70 +120,7 @@ export function NotificationBell({ initialUnreadCount = 0 }: NotificationBellPro
         }
     }
 
-    async function subscribePush() {
-        if (!VAPID_PUBLIC_KEY) return
-        setPushBusy(true)
-        setPushHint(null)
-        try {
-            // En iOS Safari el permiso push solo funciona si la PWA está añadida
-            // a la pantalla de inicio. Si aún no lo está, se orienta al usuario.
-            const isIos =
-                /iPhone|iPad|iPod/.test(navigator.userAgent) ||
-                (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1 && 'ontouchend' in document)
-            if (isIos && !isStandalone()) {
-                setPushHint('Añade la app a tu pantalla de inicio para activar las notificaciones en iPhone.')
-                return
-            }
-
-            const permission = await Notification.requestPermission()
-            if (permission !== 'granted') {
-                setPushState(permission === 'denied' ? 'denied' : 'unsubscribed')
-                return
-            }
-
-            const registration = await navigator.serviceWorker.ready
-            const subscription = await registration.pushManager.subscribe({
-                userVisibleOnly: true,
-                applicationServerKey: urlBase64ToUint8Array(VAPID_PUBLIC_KEY) as BufferSource,
-            })
-
-            const response = await fetch('/api/push/subscribe', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify(subscription.toJSON()),
-            })
-
-            if (!response.ok) throw new Error('No fue posible guardar la suscripción')
-            setPushState('subscribed')
-        } catch (error) {
-            console.error('[push] Error al activar las notificaciones', error)
-        } finally {
-            setPushBusy(false)
-        }
-    }
-
-    async function unsubscribePush() {
-        setPushBusy(true)
-        try {
-            const registration = await navigator.serviceWorker.ready
-            const subscription = await registration.pushManager.getSubscription()
-            if (subscription) {
-                await fetch('/api/push/unsubscribe', {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ endpoint: subscription.endpoint }),
-                })
-                await subscription.unsubscribe()
-            }
-            setPushState('unsubscribed')
-        } catch (error) {
-            console.error('[push] Error al desactivar las notificaciones', error)
-        } finally {
-            setPushBusy(false)
-        }
-    }
-
-    const showPushRow = pushState !== 'loading' && pushState !== 'unsupported'
+    const showPushRow = pushState === 'subscribed' || pushState === 'unsubscribed' || pushState === 'denied'
     const pushSubscribed = pushState === 'subscribed'
     const pushDisabled = pushBusy || pushState === 'denied'
     const pushLabel =
@@ -328,9 +221,15 @@ export function NotificationBell({ initialUnreadCount = 0 }: NotificationBellPro
                         </button>
                     )}
 
-                    {pushHint && (
+                    {pushState === 'needs-install' && (
                         <p className="border-t border-edge px-3 py-2 text-[11px] leading-snug text-ink-3">
-                            {pushHint}
+                            {PUSH_INSTALL_HINT}
+                        </p>
+                    )}
+
+                    {pushError && (
+                        <p className="border-t border-edge px-3 py-2 text-[11px] leading-snug text-danger-text" role="alert">
+                            {pushError}
                         </p>
                     )}
 

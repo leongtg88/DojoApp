@@ -7,11 +7,13 @@ import { LogOut, Menu } from 'lucide-react'
 import type { DashboardRole } from '@/types/dashboard'
 import type { FamilyView } from '@/lib/family/guardians'
 import { isPathWithinPanel } from '@/lib/navigation/panel-path'
+import { releasePushSubscription } from '@/lib/push/client'
 import { getPanelHref } from './RolePanels'
 import { DashboardSidebar } from './DashboardSidebar'
 import { MobileDashboardSidebar } from './MobileDashboardSidebar'
 import { MobileDashboardNav } from './MobileDashboardNav'
 import { NotificationBell } from './NotificationBell'
+import { PushSync } from './PushSync'
 import { UpdatePrompt } from './UpdatePrompt'
 import { FamilyMemberSwitcher } from './FamilyMemberSwitcher'
 import { ThemeToggle } from '../theme/ThemeToggle'
@@ -66,8 +68,11 @@ export function DashboardShell({ children, roles, primaryRole, userName, pending
         return () => document.removeEventListener('visibilitychange', handleVisibility)
     }, [router])
 
-    function handleSignOut() {
-        void signOut({ redirectTo: '/login' })
+    async function handleSignOut() {
+        // Desvincula este dispositivo de la cuenta: en un teléfono compartido,
+        // la siguiente persona no debe recibir los avisos de quien salió.
+        await releasePushSubscription()
+        await signOut({ redirectTo: '/login' })
     }
 
     return (
@@ -109,6 +114,7 @@ export function DashboardShell({ children, roles, primaryRole, userName, pending
 
             <MobileDashboardSidebar open={mobileMenuOpen} onClose={() => setMobileMenuOpen(false)} onSignOut={handleSignOut} activeRole={activeRole} roles={roles} userName={userName} pendingEnrollmentCount={pendingEnrollmentCount} newStudentCount={newStudentCount} unreadNotificationCount={unreadNotificationCount} />
 
+            <PushSync />
             <UpdatePrompt />
         </div>
     )

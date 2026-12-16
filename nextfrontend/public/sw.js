@@ -89,6 +89,8 @@ self.addEventListener('push', (event) => {
         icon: '/icons/icon-192.png',
         badge: '/icons/icon-192.png',
         data: { url: payload.url || '/' },
+        // `renotify` sin `tag` lanza TypeError: van siempre juntos.
+        ...(payload.tag ? { tag: payload.tag, renotify: true } : {}),
       });
 
       // Contador de no leídas en el ícono de la app instalada (Android/desktop).
@@ -105,11 +107,15 @@ self.addEventListener('notificationclick', (event) => {
   const target = (event.notification.data && event.notification.data.url) || '/';
 
   event.waitUntil(
-    self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((clientList) => {
+    self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(async (clientList) => {
       for (const client of clientList) {
-        if ('focus' in client) {
-          client.navigate(target);
-          return client.focus();
+        try {
+          // Falla si este service worker no controla la ventana: se prueba la
+          // siguiente y, si ninguna sirve, se abre una nueva.
+          const navigated = await client.navigate(target);
+          if (navigated) return navigated.focus();
+        } catch {
+          // Se continúa con la siguiente ventana.
         }
       }
       return self.clients.openWindow(target);
