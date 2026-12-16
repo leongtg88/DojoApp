@@ -875,10 +875,6 @@ export function AdminStudents({ students, initialDocsOnly = false, initialPlanFi
 															{!student.guardianManaged && student.accountStatus === 'INVITADO' && student.email && <p className="mt-1 break-all font-mono text-[11px] text-ink-4">{student.email}</p>}
 														</div>
 													</div>
-													<Link className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-md bg-cyan-600 px-3 py-2 text-sm font-semibold text-white transition-colors hover:bg-cyan-500" href={`/dashboard/admin/alumnos/${student.id}`}>
-														<FileText aria-hidden="true" className="size-4" />
-														Ver expediente completo
-													</Link>
 													<div className="border-t border-edge pt-3">
 														<StudentRowActions student={student} onDelete={setDeletingStudent} onEdit={setEditingStudent} onInvite={setInvitingStudent} onToggleStatus={setTogglingStudent} />
 													</div>
