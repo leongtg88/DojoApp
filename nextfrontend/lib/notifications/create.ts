@@ -1,7 +1,10 @@
 import { db } from '@/lib/db'
 import type { NotificationType, Prisma } from '@/lib/generated/prisma'
+import { buildNotificationHref } from './links'
+import { sendsPush } from './push-policy'
 import { buildNotificationContent } from './types'
 import { dispatchStaffNotification, dispatchStudentNotification } from '@/lib/integrations/whatsapp'
+import { sendPushToUsers } from '@/lib/push/web-push'
 
 /** Tipos de asistencia que no deben acumularse: se refresca el aviso sin leer. */
 const DEDUPE_NOTIFICATION_TYPES = new Set<NotificationType>([
@@ -52,7 +55,10 @@ async function createForRecipients({
   // Para avisos de asistencia evitamos duplicados del mismo alumno/día: si el
   // destinatario ya tiene uno sin leer del mismo tipo, se actualiza en su lugar
   // (evita que cada corrección del pase de lista sume una notificación nueva).
-  if (studentId && DEDUPE_NOTIFICATION_TYPES.has(type)) {
+  const dedupes = studentId !== null && DEDUPE_NOTIFICATION_TYPES.has(type)
+  let newRecipients = recipients
+
+  if (dedupes) {
     const existing = await db.notification.findMany({
       where: { userId: { in: recipients }, studentId, type, readAt: null },
       orderBy: { createdAt: 'desc' },
@@ -70,14 +76,12 @@ async function createForRecipients({
       })
     }
 
-    const pendingRecipients = recipients.filter((userId) => !existingByUser.has(userId))
+    newRecipients = recipients.filter((userId) => !existingByUser.has(userId))
+  }
 
-    if (pendingRecipients.length === 0) {
-      return
-    }
-
+  if (newRecipients.length > 0) {
     await db.notification.createMany({
-      data: pendingRecipients.map((userId) => ({
+      data: newRecipients.map((userId) => ({
         userId,
         studentId,
         type,
@@ -88,20 +92,18 @@ async function createForRecipients({
         data: jsonData,
       })),
     })
-    return
   }
 
-  await db.notification.createMany({
-    data: recipients.map((userId) => ({
-      userId,
-      studentId,
-      type,
-      title: content.title,
-      body: content.body,
-      link: content.link,
-      priority: content.priority,
-      data: jsonData,
-    })),
+  if (!sendsPush(type)) return
+
+  // Va después de guardar para que el contador del ícono incluya este aviso.
+  // Best-effort: `sendPushToUsers` nunca lanza.
+  await sendPushToUsers(recipients, {
+    title: content.title,
+    body: content.body,
+    url: buildNotificationHref(content.link, studentId),
+    // Los avisos que se refrescan en la campana también se reemplazan en el teléfono.
+    ...(dedupes ? { tag: `${type}:${studentId}` } : {}),
   })
 }
 

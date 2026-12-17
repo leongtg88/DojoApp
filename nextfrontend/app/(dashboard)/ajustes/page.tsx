@@ -1,6 +1,7 @@
 import { auth } from '@/auth'
 import { db } from '@/lib/db'
 import { redirect } from 'next/navigation'
+import { PushSettings } from '@/components/dashboard/shared/PushSettings'
 import { PasskeyManager, type PasskeyCredential } from '@/components/security/PasskeyManager'
 
 export default async function AjustesPage() {
@@ -44,6 +45,8 @@ export default async function AjustesPage() {
       </header>
 
       <PasskeyManager initialCredentials={initialCredentials} />
+
+      <PushSettings />
     </main>
   )
 }

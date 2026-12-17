@@ -7,6 +7,17 @@ export interface PushPayload {
   url?: string
   /** Conteo de notificaciones no leídas para el badge del ícono (opcional). */
   badge?: number
+  /** Si se repite, el aviso nuevo reemplaza al anterior en el dispositivo. */
+  tag?: string
+}
+
+// El envío se espera dentro de la petición: un servicio push que no responde no
+// debe bloquear a quien está evaluando o pasando lista.
+const SEND_OPTIONS = {
+  timeout: 5_000,
+  TTL: 24 * 60 * 60,
+  // Sin esto, Android puede retrasar la entrega con el teléfono en reposo.
+  urgency: 'high' as const,
 }
 
 interface PushSubscriptionRecord {
@@ -56,6 +67,7 @@ async function sendToSubscriptions(
         await webpush.sendNotification(
           { endpoint: subscription.endpoint, keys: { p256dh: subscription.p256dh, auth: subscription.auth } },
           body,
+          SEND_OPTIONS,
         )
       } catch (error) {
         const statusCode = (error as { statusCode?: number }).statusCode
