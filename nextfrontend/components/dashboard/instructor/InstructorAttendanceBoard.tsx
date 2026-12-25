@@ -18,6 +18,7 @@ import {
   XCircle,
 } from 'lucide-react'
 import type { AttendanceRecord, InstructorAttendanceBoardData } from '@/types/dashboard'
+import { formatDateTime } from '@/lib/format/datetime'
 
 interface InstructorAttendanceBoardProps {
     data: InstructorAttendanceBoardData
@@ -49,8 +50,6 @@ export function InstructorAttendanceBoard({ data }: InstructorAttendanceBoardPro
     const [editSessionType, setEditSessionType] = useState('class')
     const [editNotes, setEditNotes] = useState('')
     const [busy, setBusy] = useState(false)
-
-    const formatter = new Intl.DateTimeFormat('es-DO', { day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit' })
 
     const filteredRecords = data.records.filter((record) => {
         const recordDate = record.date.slice(0, 10)
@@ -277,7 +276,7 @@ export function InstructorAttendanceBoard({ data }: InstructorAttendanceBoardPro
                                                 )}
                                             </div>
                                             <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-ink-3">
-                                                <span className="flex items-center gap-1 font-mono text-ink-2"><Calendar className="size-3 text-ink-4" aria-hidden="true" />{formatter.format(new Date(record.date))}</span>
+                                                <span className="flex items-center gap-1 font-mono text-ink-2"><Calendar className="size-3 text-ink-4" aria-hidden="true" />{formatDateTime(record.date)}</span>
                                                 <span className="text-ink-4">•</span>
                                                 <span className="flex items-center gap-1 font-mono font-bold text-warn-text"><Clock className="size-3 text-ink-4" aria-hidden="true" />{record.hoursTrained} h</span>
                                                 <span className="text-ink-4">•</span>

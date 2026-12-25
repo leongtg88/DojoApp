@@ -4,19 +4,12 @@ import { useState } from 'react'
 import { AlertTriangle, ClipboardCheck, ClipboardList, ClipboardX, UserCog } from 'lucide-react'
 import type { AdminExpectedAttendanceRoster } from '@/types/dashboard'
 import { WEEKDAY_LONG } from '@/lib/dashboard/schedule-utils'
+import { formatCalendarDateLong } from '@/lib/format/datetime'
 import { AdminPassListEditor } from './AdminPassListEditor'
 
 interface AdminPassListPanelProps {
     roster: AdminExpectedAttendanceRoster
 }
-
-const dateFormatter = new Intl.DateTimeFormat('es-DO', {
-    weekday: 'long',
-    day: 'numeric',
-    month: 'long',
-    year: 'numeric',
-    timeZone: 'UTC',
-})
 
 export function AdminPassListPanel({ roster }: AdminPassListPanelProps) {
     const passPending = roster.dayMatches && !roster.passTaken
@@ -37,7 +30,7 @@ export function AdminPassListPanel({ roster }: AdminPassListPanelProps) {
                 <div className="min-w-0">
                     <p className="text-xs font-semibold uppercase tracking-wide text-accent">Pase de lista</p>
                     <h3 className="mt-1 font-display text-lg font-bold text-ink">{roster.className}</h3>
-                    <p className="mt-0.5 text-xs capitalize text-ink-3">{roster.branchName} · {dateFormatter.format(new Date(`${roster.date}T00:00:00.000Z`))}</p>
+                    <p className="mt-0.5 text-xs capitalize text-ink-3">{roster.branchName} · {formatCalendarDateLong(roster.date)}</p>
                     {roster.instructor && (
                         <p className="mt-2 inline-flex items-center gap-1.5 text-xs font-semibold text-info-text">
                             <UserCog aria-hidden="true" className="size-3.5" />
@@ -90,7 +83,7 @@ export function AdminPassListPanel({ roster }: AdminPassListPanelProps) {
             {!roster.dayMatches && (
                 <p className="flex items-center gap-1.5 border-t border-edge bg-amber-500/10 px-5 py-2.5 text-xs font-semibold text-warn-text">
                     <AlertTriangle aria-hidden="true" className="size-3.5 shrink-0" />
-                    La clase «{roster.className}» es los {WEEKDAY_LONG[roster.classDayOfWeek] ?? '—'}; la fecha elegida ({dateFormatter.format(new Date(`${roster.date}T00:00:00.000Z`))}) no coincide.
+                    La clase «{roster.className}» es los {WEEKDAY_LONG[roster.classDayOfWeek] ?? '—'}; la fecha elegida ({formatCalendarDateLong(roster.date)}) no coincide.
                 </p>
             )}
 

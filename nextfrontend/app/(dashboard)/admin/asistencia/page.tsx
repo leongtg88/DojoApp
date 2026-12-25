@@ -13,6 +13,7 @@ import { getAdminAttendanceRoster, getAdminInstructors, getAdminSchedules } from
 import { getAbsencePolicyAdminData } from '@/lib/dashboard/absence-policy-settings'
 import { getOnlineRecoveryActor, getOnlineRecoveryPanelData } from '@/lib/dashboard/online-recovery'
 import { latestSessionDate, resolveDefaultSessionClass, santoDomingoDayKey, WEEKDAY_LONG } from '@/lib/dashboard/schedule-utils'
+import { formatCalendarDateLong } from '@/lib/format/datetime'
 import { redirect } from 'next/navigation'
 import { hasAnyRole } from '@/lib/auth/roles'
 import { parseAttendanceTab, parseIsoDate } from '@/lib/ui/search-params'
@@ -20,8 +21,6 @@ import { parseAttendanceTab, parseIsoDate } from '@/lib/ui/search-params'
 interface AdminAttendancePageProps {
     searchParams: Promise<{ classId?: string; date?: string; tab?: string }>
 }
-
-const dateFormatter = new Intl.DateTimeFormat('es-DO', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })
 
 export default async function AdminAttendancePage({ searchParams }: AdminAttendancePageProps) {
     const session = await auth()
@@ -70,7 +69,7 @@ export default async function AdminAttendancePage({ searchParams }: AdminAttenda
             <div className="mt-7">
                 <AdminExpectedControls
                     classDayLabel={classDayLabel}
-                    dateLabel={dateFormatter.format(new Date(`${date}T00:00:00`))}
+                    dateLabel={formatCalendarDateLong(date)}
                     dayMatches={dayMatches}
                     defaultDate={sessionDate}
                     groups={groups}

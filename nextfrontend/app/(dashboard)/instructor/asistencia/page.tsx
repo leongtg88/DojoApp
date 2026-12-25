@@ -9,14 +9,13 @@ import { getInstructorAttendanceRoster, getInstructorPendingCount, getInstructor
 import { getInstructorPendingJustifications } from '@/lib/dashboard/absence-justifications'
 import { getOnlineRecoveryActor, getOnlineRecoveryPanelData } from '@/lib/dashboard/online-recovery'
 import { latestSessionDate, resolveDefaultSessionClass, santoDomingoDayKey, WEEKDAY_LONG } from '@/lib/dashboard/schedule-utils'
+import { formatCalendarDateLong } from '@/lib/format/datetime'
 import { redirect } from 'next/navigation'
 import { hasRole } from '@/lib/auth/roles'
 
 interface InstructorAttendancePageProps {
     searchParams: Promise<{ classId?: string; date?: string }>
 }
-
-const dateFormatter = new Intl.DateTimeFormat('es-DO', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })
 
 export default async function InstructorAttendancePage({ searchParams }: InstructorAttendancePageProps) {
     const session = await auth()
@@ -93,7 +92,7 @@ export default async function InstructorAttendancePage({ searchParams }: Instruc
                 <AttendanceScheduleFilter
                     basePath="/dashboard/instructor/asistencia"
                     classDayLabel={classDayLabel}
-                    dateLabel={dateFormatter.format(new Date(`${date}T00:00:00`))}
+                    dateLabel={formatCalendarDateLong(date)}
                     dayMatches={dayMatches}
                     defaultDate={sessionDate}
                     groups={groups}

@@ -26,6 +26,20 @@ const calendarDateOptions: Intl.DateTimeFormatOptions = {
     timeZone: 'UTC',
 }
 
+const calendarDateLongOptions: Intl.DateTimeFormatOptions = {
+    weekday: 'long',
+    day: 'numeric',
+    month: 'long',
+    year: 'numeric',
+    timeZone: 'UTC',
+}
+
+const timeOptions: Intl.DateTimeFormatOptions = {
+    hour: 'numeric',
+    minute: '2-digit',
+    timeZone: SANTO_DOMINGO_TIME_ZONE,
+}
+
 // Clave "YYYY-MM-DD" del día calendario en República Dominicana (en-CA produce
 // directamente ese formato). Es la referencia para saber "qué día es hoy".
 const calendarKeyOptions: Intl.DateTimeFormatOptions = {
@@ -44,6 +58,8 @@ const monthYearOptions: Intl.DateTimeFormatOptions = {
 const dateTimeFormatter = new Intl.DateTimeFormat('es-DO', dateTimeOptions)
 const dateFormatter = new Intl.DateTimeFormat('es-DO', dateOptions)
 const calendarDateFormatter = new Intl.DateTimeFormat('es-DO', calendarDateOptions)
+const calendarDateLongFormatter = new Intl.DateTimeFormat('es-DO', calendarDateLongOptions)
+const timeFormatter = new Intl.DateTimeFormat('es-DO', timeOptions)
 const calendarKeyFormatter = new Intl.DateTimeFormat('en-CA', calendarKeyOptions)
 const monthYearFormatter = new Intl.DateTimeFormat('es-DO', monthYearOptions)
 
@@ -88,6 +104,13 @@ export function formatDate(value: string | Date | null | undefined): string {
     return normalizeSpaces(dateFormatter.format(date))
 }
 
+/** Hora en zona horaria de República Dominicana (p. ej. "10:38 p. m."). */
+export function formatTime(value: string | Date | null | undefined): string {
+    const date = toDate(value)
+    if (!date) return ''
+    return normalizeSpaces(timeFormatter.format(date))
+}
+
 /**
  * Fecha de calendario (solo día) a partir de una clave "YYYY-MM-DD".
  * Se interpreta y formatea en UTC para no desplazar la fecha un día
@@ -98,6 +121,18 @@ export function formatCalendarDate(value: string | null | undefined): string {
     const date = new Date(`${value.slice(0, 10)}T00:00:00.000Z`)
     if (Number.isNaN(date.getTime())) return ''
     return normalizeSpaces(calendarDateFormatter.format(date))
+}
+
+/**
+ * Fecha de calendario con día de la semana (p. ej. "martes, 22 de septiembre de 2026").
+ * Igual que `formatCalendarDate`, interpreta la clave "YYYY-MM-DD" en UTC para no
+ * desplazar el día según la zona horaria del servidor o del navegador.
+ */
+export function formatCalendarDateLong(value: string | null | undefined): string {
+    if (value === null || value === undefined || value === '') return ''
+    const date = new Date(`${value.slice(0, 10)}T00:00:00.000Z`)
+    if (Number.isNaN(date.getTime())) return ''
+    return normalizeSpaces(calendarDateLongFormatter.format(date))
 }
 
 /**

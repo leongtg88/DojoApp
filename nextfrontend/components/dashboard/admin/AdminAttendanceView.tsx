@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react'
 import { CalendarCheck2, CircleX, Clock3, Loader2, Repeat, Search, ShieldCheck, Users, X } from 'lucide-react'
 import { DatePicker } from '@/components/ui/date-picker'
+import { formatDateTime } from '@/lib/format/datetime'
 import type { AdminAttendanceBranch, AdminAttendanceItem, AttendanceStatus } from '@/types/dashboard'
 
 const STATUS_META: Record<AttendanceStatus, { label: string; className: string }> = {
@@ -21,14 +22,6 @@ const SESSION_TYPE_LABELS: Record<string, string> = {
     other: 'Otro',
     online_recovery: 'Reposición online 35 min',
 }
-
-const formatter = new Intl.DateTimeFormat('es-DO', {
-    day: 'numeric',
-    month: 'short',
-    year: 'numeric',
-    hour: 'numeric',
-    minute: '2-digit',
-})
 
 export function AdminAttendanceView() {
     const [records, setRecords] = useState<AdminAttendanceItem[]>([])
@@ -245,7 +238,7 @@ export function AdminAttendanceView() {
                                     {record.present ? <CalendarCheck2 aria-hidden="true" className="mt-0.5 size-5 shrink-0 text-ok-text" /> : <CircleX aria-hidden="true" className="mt-0.5 size-5 shrink-0 text-danger-text" />}
                                     <div className="min-w-0">
                                         <p className="truncate text-sm font-semibold text-ink">{record.student.firstName} {record.student.lastName}</p>
-                                        <p className="mt-1 text-xs text-ink-3">{formatter.format(new Date(record.date))} · {record.className ?? SESSION_TYPE_LABELS[record.sessionType ?? 'autonomous'] ?? 'Entrenamiento libre'} · {record.branchName ?? 'Sin sucursal'}{record.student.planName ? ` · ${record.student.planName}` : ''}</p>
+                                        <p className="mt-1 text-xs text-ink-3">{formatDateTime(record.date)} · {record.className ?? SESSION_TYPE_LABELS[record.sessionType ?? 'autonomous'] ?? 'Entrenamiento libre'} · {record.branchName ?? 'Sin sucursal'}{record.student.planName ? ` · ${record.student.planName}` : ''}</p>
                                         <div className="mt-2 flex flex-wrap items-center gap-2">
                                             {record.hoursTrained > 0 && <span className="inline-flex items-center gap-1 rounded-md border border-edge-strong bg-surface-1 px-2 py-0.5 text-[11px] font-semibold text-ink-2"><Clock3 aria-hidden="true" className="size-3 text-accent" />{record.hoursTrained}h</span>}
                                             {record.confirmedByName && <span className="text-[11px] text-ink-4">Confirmado por {record.confirmedByName}</span>}

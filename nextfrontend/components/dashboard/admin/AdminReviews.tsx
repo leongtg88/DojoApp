@@ -6,6 +6,7 @@ import { Check, Clock, Star, Trash2, X } from 'lucide-react'
 import { useConfirm } from '@/components/dashboard/shared/useConfirm'
 import { EmptyState } from '@/components/common/EmptyState'
 import type { ReviewStatus, ReviewSummary } from '@/types/dashboard'
+import { formatDateTime } from '@/lib/format/datetime'
 
 interface AdminReviewsProps {
   reviews: ReviewSummary[]
@@ -28,10 +29,6 @@ const STATUS_LABELS: Record<ReviewStatus, string> = {
   PENDING: 'Pendiente',
   APPROVED: 'Aprobada',
   REJECTED: 'Rechazada',
-}
-
-function formatDate(value: string): string {
-  return new Intl.DateTimeFormat('es-DO', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(value))
 }
 
 export function AdminReviews({ reviews }: AdminReviewsProps) {
@@ -155,7 +152,7 @@ export function AdminReviews({ reviews }: AdminReviewsProps) {
                     />
                   ))}
                 </div>
-                <span className="text-xs text-ink-4">{formatDate(review.createdAt)}</span>
+                <span className="text-xs text-ink-4">{formatDateTime(review.createdAt)}</span>
                 {review.email && <span className="text-xs text-ink-4">· {review.email}</span>}
               </div>
 

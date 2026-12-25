@@ -4,18 +4,11 @@ import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { Clock, Loader2, MessageCircle, RefreshCw, Send, ShieldCheck, ShieldOff } from 'lucide-react'
 import type { AdminWhatsAppConversation, AdminWhatsAppThread } from '@/types/dashboard'
+import { formatDateTime, formatTime } from '@/lib/format/datetime'
 
 interface AdminMessagesProps {
   conversations: AdminWhatsAppConversation[]
   initialThread: AdminWhatsAppThread | null
-}
-
-function formatDateTime(value: string): string {
-  return new Intl.DateTimeFormat('es-DO', { dateStyle: 'short', timeStyle: 'short' }).format(new Date(value))
-}
-
-function formatTime(value: string): string {
-  return new Intl.DateTimeFormat('es-DO', { hour: '2-digit', minute: '2-digit' }).format(new Date(value))
 }
 
 export function AdminMessages({ conversations, initialThread }: AdminMessagesProps) {
