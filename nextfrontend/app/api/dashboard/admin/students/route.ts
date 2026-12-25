@@ -22,7 +22,7 @@ const createStudentSchema = z.object({
   path: ['dateOfBirth'],
 })
 
-async function buildMemberNumber(schoolId: string): Promise<string> {
+async function buildMemberNumber(): Promise<string> {
   const year = new Date().getFullYear()
   const prefix = `KYU-${year}-`
   const count = await db.student.count({ where: { memberNumber: { startsWith: prefix } } })
@@ -137,7 +137,7 @@ export async function POST(request: Request) {
     ? await resolveProgressionKataIds({ schoolId: branch.schoolId, program: rank.program, order: rank.order })
     : []
 
-  const memberNumber = await buildMemberNumber(branch.schoolId)
+  const memberNumber = await buildMemberNumber()
 
   const student = await db.$transaction(async (transaction) => {
     const created = await transaction.student.create({

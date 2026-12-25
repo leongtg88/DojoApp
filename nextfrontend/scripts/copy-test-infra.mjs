@@ -97,7 +97,7 @@ Opciones:
 
 // Devuelve los archivos de un manifesto que existen en el origen, como
 // [origen, destino] relativos a sus respectivas raíces.
-function resolvePairs(files, { rename } = {}) {
+function resolvePairs(files) {
   const pairs = []
   for (const entry of files) {
     const [srcRel, destRel] = Array.isArray(entry) ? entry : [entry, entry]

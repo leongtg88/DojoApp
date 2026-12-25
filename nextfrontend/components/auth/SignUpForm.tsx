@@ -15,7 +15,6 @@ import {
   AlertCircle,
   CheckCircle2,
   XCircle,
-  ShieldCheck,
 } from 'lucide-react';
 import { TermsModal } from './TermsModal';
 import { PrivacyModal } from './PrivacyModal';
@@ -26,7 +25,7 @@ interface SignUpFormProps {
   onNavigateToLogin?: () => void;
 }
 
-export function SignUpForm({ onSuccess, onNavigateToLogin }: SignUpFormProps) {
+export function SignUpForm({ onNavigateToLogin }: SignUpFormProps) {
   const router = useRouter();
 
   const [name, setName] = useState('');

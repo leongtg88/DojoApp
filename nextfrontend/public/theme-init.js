@@ -8,7 +8,7 @@
     var t = localStorage.getItem('tgd-dashboard-theme')
     var d = document.documentElement
     d.setAttribute('data-theme', t === 'light' ? 'light' : 'dark')
-  } catch (e) {
+  } catch {
     document.documentElement.removeAttribute('data-theme')
   }
 })()
